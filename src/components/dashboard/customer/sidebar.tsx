@@ -30,7 +30,7 @@ const menuItems = [
     },
     {
         label: "My Requests",
-        href: "/dashboard/my-requests",
+        href: "/dashboard/requests",
         icon: ClipboardList,
     },
     {

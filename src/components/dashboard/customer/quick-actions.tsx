@@ -19,7 +19,7 @@ const actions = [
         title: "My Collection Requests",
         description:
             "Track your requests and check their current status.",
-        href: "/dashboard/my-requests",
+        href: "/dashboard/requests",
         icon: ClipboardList,
         iconStyle: "bg-blue-50 text-blue-600",
     },
