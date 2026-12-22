@@ -44,6 +44,7 @@ interface RequestDetails {
     requestNumber: string;
     items: RequestItem[];
     pickupAddress: string;
+    contactPhone: string;
     city: string;
     preferredPickupDate: string;
     preferredTimeSlot: string;
@@ -266,8 +267,8 @@ export default function RequestDetailsPage() {
 
                             <span
                                 className={`rounded-full px-4 py-2 text-xs font-bold ${request.paymentStatus === "PAID"
-                                        ? "bg-green-50 text-green-700"
-                                        : "bg-orange-50 text-orange-700"
+                                    ? "bg-green-50 text-green-700"
+                                    : "bg-orange-50 text-orange-700"
                                     }`}
                             >
                                 Payment: {formatStatus(request.paymentStatus)}
@@ -423,6 +424,16 @@ export default function RequestDetailsPage() {
                                     <p className="mt-1 text-sm font-medium text-gray-800">
                                         {request.pickupAddress}
                                     </p>
+
+                                    <div className="mt-4">
+                                        <p className="text-xs text-gray-500">
+                                            Contact Phone
+                                        </p>
+
+                                        <p className="mt-1 text-sm font-medium text-gray-800">
+                                            {request.contactPhone || "Not available"}
+                                        </p>
+                                    </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -647,8 +658,8 @@ export default function RequestDetailsPage() {
 
                                         <div
                                             className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${item.completed
-                                                    ? "bg-green-100 text-green-600"
-                                                    : "bg-gray-100 text-gray-400"
+                                                ? "bg-green-100 text-green-600"
+                                                : "bg-gray-100 text-gray-400"
                                                 }`}
                                         >
                                             <CheckCircle2 size={15} />
@@ -657,8 +668,8 @@ export default function RequestDetailsPage() {
                                         <div>
                                             <p
                                                 className={`text-sm font-semibold ${item.completed
-                                                        ? "text-gray-800"
-                                                        : "text-gray-400"
+                                                    ? "text-gray-800"
+                                                    : "text-gray-400"
                                                     }`}
                                             >
                                                 {item.label}
