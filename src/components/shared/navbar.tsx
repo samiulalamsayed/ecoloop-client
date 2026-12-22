@@ -155,7 +155,7 @@ export default function Navbar() {
                                         </div>
 
                                         <Link
-                                            href="/profile"
+                                            href="/dashboard/profile"
                                             onClick={() =>
                                                 setIsProfileOpen(false)
                                             }
@@ -254,7 +254,7 @@ export default function Navbar() {
                                     </Link>
 
                                     <Link
-                                        href="/profile"
+                                        href="/dashboard/profile"
                                         onClick={() => setIsMenuOpen(false)}
                                         className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-700 hover:bg-green-50"
                                     >

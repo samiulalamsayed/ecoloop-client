@@ -40,7 +40,7 @@ const menuItems = [
     },
     {
         label: "My Profile",
-        href: "/profile",
+        href: "/dashboard/profile",
         icon: UserRound,
     },
 ];
@@ -93,15 +93,15 @@ export default function CustomerSidebar() {
                                 href={item.href}
                                 onClick={() => setIsOpen(false)}
                                 className={`group flex items-center justify-between rounded-xl px-3 py-3 transition-all duration-200 ${isActive
-                                        ? "bg-green-50 font-semibold text-green-800"
-                                        : "text-gray-500 hover:bg-gray-50 hover:text-green-700"
+                                    ? "bg-green-50 font-semibold text-green-800"
+                                    : "text-gray-500 hover:bg-gray-50 hover:text-green-700"
                                     }`}
                             >
                                 <span className="flex items-center gap-3">
                                     <span
                                         className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${isActive
-                                                ? "bg-green-100 text-green-700"
-                                                : "bg-gray-50 text-gray-500 group-hover:bg-green-50 group-hover:text-green-600"
+                                            ? "bg-green-100 text-green-700"
+                                            : "bg-gray-50 text-gray-500 group-hover:bg-green-50 group-hover:text-green-600"
                                             }`}
                                     >
                                         <Icon size={20} />
