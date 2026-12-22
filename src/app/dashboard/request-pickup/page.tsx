@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 
 import { apiRequest } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 
 interface WasteCategory {
     _id: string;
@@ -51,6 +52,7 @@ interface RequestItem {
 interface FormData {
     items: RequestItem[];
     pickupAddress: string;
+    contactPhone: string;
     city: string;
     preferredPickupDate: string;
     preferredTimeSlot: string;
@@ -95,6 +97,7 @@ const initialFormData: FormData = {
         },
     ],
     pickupAddress: "",
+    contactPhone: "",
     city: "",
     preferredPickupDate: "",
     preferredTimeSlot: "",
@@ -104,14 +107,41 @@ const initialFormData: FormData = {
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export default function RequestPickupPage() {
+    // Authentication session
+    const { data: session, isPending: sessionPending } =
+        authClient.useSession();
+
+    // Form states
     const [categories, setCategories] = useState<WasteCategory[]>([]);
     const [serviceAreas, setServiceAreas] = useState<ServiceArea[]>([]);
 
-    const [formData, setFormData] = useState<FormData>(initialFormData);
-    const [currentStep, setCurrentStep] = useState(0);
+    const [currentStep, setCurrentStep] = useState<number>(0);
 
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+
+    const [formData, setFormData] = useState<FormData>(initialFormData);
+
+    // Profile phone number state
+    const [profilePhoneExists, setProfilePhoneExists] = useState(false);
+
+    // Load phone number from Better Auth user profile
+    useEffect(() => {
+        if (sessionPending || !session?.user) return;
+
+        const phoneNumber = session.user.phoneNumber || "";
+
+        if (phoneNumber.trim()) {
+            setProfilePhoneExists(true);
+
+            setFormData((previous) => ({
+                ...previous,
+                contactPhone: phoneNumber,
+            }));
+        } else {
+            setProfilePhoneExists(false);
+        }
+    }, [session, sessionPending]);
 
     // Load categories and service areas
     useEffect(() => {
@@ -231,6 +261,7 @@ export default function RequestPickupPage() {
     }
 
     function validateStep() {
+        // Step 1: Waste Categories
         if (currentStep === 0) {
             if (formData.items.length === 0) {
                 toast.error("Please select at least one waste category.");
@@ -263,13 +294,29 @@ export default function RequestPickupPage() {
             }
         }
 
+        // Step 2: Pickup Location
         if (currentStep === 1) {
-            if (!formData.city || !formData.pickupAddress.trim()) {
-                toast.error("Please provide your pickup location.");
+            if (!formData.city) {
+                toast.error("Please select your service area.");
                 return false;
+            }
+
+            if (!formData.pickupAddress.trim()) {
+                toast.error("Please enter your complete pickup address.");
+                return false;
+            }
+
+            if (!profilePhoneExists) {
+                const phone = formData.contactPhone.trim();
+
+                if (!/^01[3-9]\d{8}$/.test(phone)) {
+                    toast.error("Please enter a valid Bangladeshi phone number.");
+                    return false;
+                }
             }
         }
 
+        // Step 3: Schedule
         if (currentStep === 2) {
             if (
                 !formData.preferredPickupDate ||
@@ -316,6 +363,23 @@ export default function RequestPickupPage() {
         setSubmitting(true);
 
         try {
+            const contactPhone = formData.contactPhone.trim();
+
+            // Save phone number to Better Auth profile if missing
+            if (!profilePhoneExists) {
+                const result = await authClient.updateUser({
+                    phoneNumber: contactPhone,
+                });
+
+                if (result.error) {
+                    throw new Error(
+                        result.error.message || "Failed to update phone number."
+                    );
+                }
+
+                setProfilePhoneExists(true);
+            }
+
             const payload = {
                 items: formData.items.map((item) => ({
                     category: item.category,
@@ -324,11 +388,12 @@ export default function RequestPickupPage() {
                 })),
 
                 pickupAddress: formData.pickupAddress.trim(),
+                contactPhone,
+
                 city: formData.city,
                 preferredPickupDate: formData.preferredPickupDate,
                 preferredTimeSlot: formData.preferredTimeSlot,
-                additionalInstructions:
-                    formData.additionalInstructions.trim(),
+                additionalInstructions: formData.additionalInstructions.trim(),
             };
 
             const response = await apiRequest<{
@@ -345,6 +410,7 @@ export default function RequestPickupPage() {
             );
 
             window.location.href = `/dashboard/requests/${response.data._id}`;
+
         } catch (error) {
             toast.error(
                 error instanceof Error
@@ -363,7 +429,7 @@ export default function RequestPickupPage() {
         String(today.getDate()).padStart(2, "0"),
     ].join("-");
 
-    if (loading) {
+    if (loading || sessionPending) {
         return (
             <main className="flex min-h-[70vh] items-center justify-center bg-[#f5faf5]">
                 <div className="text-center">
@@ -649,9 +715,11 @@ export default function RequestPickupPage() {
                         </div>
                     )}
 
+
                     {/* Step 2: Pickup Location */}
                     {currentStep === 1 && (
                         <div className="space-y-6">
+                            {/* Section Heading */}
                             <div>
                                 <h2 className="text-xl font-bold text-gray-900">
                                     Pickup Location
@@ -662,6 +730,7 @@ export default function RequestPickupPage() {
                                 </p>
                             </div>
 
+                            {/* Service Area */}
                             <div>
                                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                                     Service Area / City *
@@ -672,6 +741,7 @@ export default function RequestPickupPage() {
                                     onChange={(event) =>
                                         updateField("city", event.target.value)
                                     }
+                                    required
                                     className="h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                                 >
                                     <option value="">
@@ -692,6 +762,7 @@ export default function RequestPickupPage() {
                                 )}
                             </div>
 
+                            {/* Pickup Address */}
                             <div>
                                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                                     Complete Pickup Address *
@@ -707,6 +778,7 @@ export default function RequestPickupPage() {
                                         )
                                     }
                                     placeholder="House number, road, area, landmark..."
+                                    required
                                     className="w-full resize-none rounded-xl border border-gray-200 p-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                                 />
 
@@ -715,15 +787,47 @@ export default function RequestPickupPage() {
                                 </p>
                             </div>
 
+                            {/* Service Area Information */}
                             <div className="rounded-xl bg-blue-50 p-4">
                                 <div className="flex gap-3">
-                                    <MapPin className="shrink-0 text-blue-600" size={20} />
+                                    <MapPin
+                                        className="shrink-0 text-blue-600"
+                                        size={20}
+                                    />
 
                                     <p className="text-sm leading-6 text-blue-700">
                                         Please ensure that your selected location is within an active EcoLoop service area.
                                     </p>
                                 </div>
                             </div>
+
+                            {/* Contact Phone Number - Only if profile phone is missing */}
+                            {!profilePhoneExists && (
+                                <div>
+                                    <label className="mb-2 block text-sm font-semibold text-gray-700">
+                                        Contact Phone Number *
+                                    </label>
+
+                                    <input
+                                        type="tel"
+                                        value={formData.contactPhone}
+                                        onChange={(event) =>
+                                            updateField(
+                                                "contactPhone",
+                                                event.target.value
+                                            )
+                                        }
+                                        placeholder="Example: 01XXXXXXXXX"
+                                        required
+                                        maxLength={11}
+                                        className="h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
+                                    />
+
+                                    <p className="mt-2 text-xs text-gray-400">
+                                        This number will also be saved to your EcoLoop profile.
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -917,6 +1021,10 @@ export default function RequestPickupPage() {
 
                                     <p className="mt-2 text-sm text-gray-500">
                                         {formData.pickupAddress}
+                                    </p>
+
+                                    <p className="mt-3 text-sm text-gray-600">
+                                        Contact Phone: {formData.contactPhone}
                                     </p>
                                 </div>
 
