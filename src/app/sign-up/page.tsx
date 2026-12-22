@@ -36,6 +36,16 @@ export default function SignUpPage() {
         e.preventDefault();
         setError("");
 
+        if (!name.trim()) {
+            setError("Full name is required.");
+            return;
+        }
+
+        if (!phoneNumber.trim()) {
+            setError("Phone number is required.");
+            return;
+        }
+
         if (password !== confirmPassword) {
             setError("Passwords do not match.");
             return;
@@ -53,8 +63,8 @@ export default function SignUpPage() {
                 name,
                 email,
                 password,
-                callbackURL: "/auth/callback",
-                // Phone number will be saved in the next step
+                phoneNumber,
+                callbackURL: "/",
             });
 
             if (error) {
