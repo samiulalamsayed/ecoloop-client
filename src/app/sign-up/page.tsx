@@ -15,6 +15,7 @@ import {
 
 import { authClient } from "@/lib/auth-client";
 import GoogleLoginButton from "@/components/auth/google-login-button";
+import { getDashboardPath } from "@/lib/auth-redirect";
 
 export default function SignUpPage() {
     const router = useRouter();
@@ -48,11 +49,11 @@ export default function SignUpPage() {
         setLoading(true);
 
         try {
-            const { error } = await authClient.signUp.email({
+            const { data, error } = await authClient.signUp.email({
                 name,
                 email,
                 password,
-                callbackURL: "/",
+                callbackURL: "/auth/callback",
                 // Phone number will be saved in the next step
             });
 
@@ -61,7 +62,13 @@ export default function SignUpPage() {
                 return;
             }
 
-            router.push("/sign-in");
+            const role = (
+                data?.user as { role?: string } | undefined
+            )?.role;
+
+            router.replace(getDashboardPath(role));
+            router.refresh();
+
         } catch {
             setError("Something went wrong. Please try again.");
         } finally {

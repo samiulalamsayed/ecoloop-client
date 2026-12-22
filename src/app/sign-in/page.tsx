@@ -3,15 +3,23 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Leaf, LockKeyhole, Mail } from "lucide-react";
+import {
+    Leaf,
+    LockKeyhole,
+    Mail,
+    Eye,
+    EyeOff,
+} from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import GoogleLoginButton from "@/components/auth/google-login-button";
+import { getDashboardPath } from "@/lib/auth-redirect";
 
 export default function SignInPage() {
     const router = useRouter();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
@@ -22,10 +30,9 @@ export default function SignInPage() {
         setLoading(true);
 
         try {
-            const { error } = await authClient.signIn.email({
+            const { data, error } = await authClient.signIn.email({
                 email,
                 password,
-                callbackURL: "/",
             });
 
             if (error) {
@@ -33,8 +40,13 @@ export default function SignInPage() {
                 return;
             }
 
-            router.push("/");
+            const role = (
+                data?.user as { role?: string } | undefined
+            )?.role;
+
+            router.replace(getDashboardPath(role));
             router.refresh();
+
         } catch {
             setError("Something went wrong. Please try again.");
         } finally {
@@ -96,6 +108,7 @@ export default function SignInPage() {
                         </div>
                     </div>
 
+                    {/* Password */}
                     <div>
                         <label
                             htmlFor="password"
@@ -112,14 +125,27 @@ export default function SignInPage() {
 
                             <input
                                 id="password"
-                                type="password"
+                                type={showPassword ? "text" : "password"}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="Enter your password"
                                 required
                                 autoComplete="current-password"
-                                className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
+                                className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-12 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                             />
+
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-gray-400 transition hover:bg-green-50 hover:text-green-600"
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                            >
+                                {showPassword ? (
+                                    <EyeOff size={19} />
+                                ) : (
+                                    <Eye size={19} />
+                                )}
+                            </button>
                         </div>
                     </div>
 
