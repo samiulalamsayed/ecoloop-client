@@ -14,6 +14,9 @@ import {
     CheckCircle2,
     Save,
     Scale,
+    Upload,
+    Image as ImageIcon,
+    X,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -72,6 +75,8 @@ export default function OperatorRequestDetailsPage() {
     const [collectionDate, setCollectionDate] = useState(
         new Date().toISOString().split("T")[0]
     );
+    const [collectionProof, setCollectionProof] = useState<File | null>(null);
+    const [proofPreview, setProofPreview] = useState<string | null>(null);
 
     useEffect(() => {
         async function fetchRequest() {
@@ -167,6 +172,27 @@ export default function OperatorRequestDetailsPage() {
         }
     }
 
+    function handleProofChange(event: React.ChangeEvent<HTMLInputElement>) {
+        const file = event.target.files?.[0];
+
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            toast.error("Please select a valid image file.");
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("Image size must be less than 5MB.");
+            return;
+        }
+
+        setCollectionProof(file);
+
+        const previewUrl = URL.createObjectURL(file);
+        setProofPreview(previewUrl);
+    }
+
     async function handleCollection() {
         if (!request) return;
 
@@ -182,6 +208,31 @@ export default function OperatorRequestDetailsPage() {
         try {
             setSubmitting(true);
 
+            let collectionProofUrl: string | undefined;
+
+            // Upload collection proof image
+            if (collectionProof) {
+                const formData = new FormData();
+                formData.append("image", collectionProof);
+
+                const uploadResponse = await apiRequest<{
+                    success: boolean;
+                    data: {
+                        collectionProof: string;
+                    };
+                }>(
+                    `/api/operators/my-requests/${id}/collection-proof`,
+                    {
+                        method: "POST",
+                        body: formData,
+                    }
+                );
+
+                collectionProofUrl =
+                    uploadResponse.data.collectionProof;
+            }
+
+            // Record waste collection
             await apiRequest(
                 `/api/operators/my-requests/${id}/collect`,
                 {
@@ -193,6 +244,9 @@ export default function OperatorRequestDetailsPage() {
                         })),
                         collectionNotes,
                         collectionDate,
+                        ...(collectionProofUrl && {
+                            collectionProof: collectionProofUrl,
+                        }),
                     }),
                 }
             );
@@ -214,6 +268,9 @@ export default function OperatorRequestDetailsPage() {
                         (item) => item.actualWeight ?? 0
                     )
                 );
+
+                setCollectionProof(null);
+                setProofPreview(null);
             }
         } catch (error) {
             toast.error(
@@ -537,6 +594,53 @@ export default function OperatorRequestDetailsPage() {
                                 className="w-full resize-none rounded-xl border border-gray-200 px-3 py-3 text-sm outline-none focus:border-green-500"
                             />
                         </div>
+                    </div>
+
+                    {/* Collection Proof Image */}
+                    <div className="mt-5">
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                            Collection Proof Image (Optional)
+                        </label>
+
+                        <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 transition hover:border-green-500 hover:bg-green-50">
+                            <Upload className="mb-2 h-7 w-7 text-gray-400" />
+
+                            <span className="text-sm font-medium text-gray-700">
+                                Click to upload collection proof
+                            </span>
+
+                            <span className="mt-1 text-xs text-gray-500">
+                                PNG, JPG or WEBP (Maximum 5MB)
+                            </span>
+
+                            <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                onChange={handleProofChange}
+                                className="hidden"
+                            />
+                        </label>
+
+                        {proofPreview && (
+                            <div className="relative mt-4 w-fit">
+                                <img
+                                    src={proofPreview}
+                                    alt="Collection proof preview"
+                                    className="h-40 w-40 rounded-xl border border-gray-200 object-cover"
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCollectionProof(null);
+                                        setProofPreview(null);
+                                    }}
+                                    className="absolute -right-2 -top-2 rounded-full bg-red-500 p-1.5 text-white hover:bg-red-600"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     <button

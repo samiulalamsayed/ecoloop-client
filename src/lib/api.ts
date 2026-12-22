@@ -15,7 +15,9 @@ export async function apiRequest<T>(
     const response = await fetch(`${API_URL}${endpoint}`, {
         ...options,
         headers: {
-            "Content-Type": "application/json",
+            ...(options.body instanceof FormData
+                ? {}
+                : { "Content-Type": "application/json" }),
             Authorization: `Bearer ${data.token}`,
             ...options.headers,
         },
