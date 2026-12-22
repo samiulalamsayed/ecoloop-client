@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { getDashboardPath } from "@/lib/auth-redirect";
+import { toast } from "sonner";
 
 export default function AuthCallbackPage() {
     const router = useRouter();
@@ -14,6 +15,7 @@ export default function AuthCallbackPage() {
         if (isPending) return;
 
         if (!session) {
+            toast.error("Authentication failed. Please sign in again.");
             router.replace("/sign-in");
             return;
         }
@@ -22,8 +24,14 @@ export default function AuthCallbackPage() {
             session.user as { role?: string }
         ).role;
 
-        router.replace(getDashboardPath(role));
-        router.refresh();
+        toast.success("Google authentication successful!");
+
+        const timer = window.setTimeout(() => {
+            router.replace(getDashboardPath(role));
+        }, 1000);
+
+        return () => window.clearTimeout(timer);
+
     }, [session, isPending, router]);
 
     return (

@@ -11,8 +11,9 @@ import {
     EyeOff,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import GoogleLoginButton from "@/components/auth/google-login-button";
+import GoogleLoginButton from "@/app/auth/google-login-button";
 import { getDashboardPath } from "@/lib/auth-redirect";
+import { toast } from "sonner";
 
 export default function SignInPage() {
     const router = useRouter();
@@ -21,24 +22,50 @@ export default function SignInPage() {
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+
+    const [errors, setErrors] = useState({
+        email: "",
+        password: "",
+    });
 
     const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        setError("");
+        const newErrors = {
+            email: "",
+            password: "",
+        };
+
+        if (!email.trim()) {
+            newErrors.email = "Email address is required.";
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            newErrors.email = "Please enter a valid email address.";
+        }
+
+        if (!password) {
+            newErrors.password = "Password is required.";
+        }
+
+        setErrors(newErrors);
+
+        if (Object.values(newErrors).some(Boolean)) {
+            return;
+        }
+
         setLoading(true);
 
         try {
             const { data, error } = await authClient.signIn.email({
-                email,
+                email: email.trim(),
                 password,
             });
 
             if (error) {
-                setError(error.message || "Invalid email or password.");
+                toast.error(error.message || "Invalid email or password.");
                 return;
             }
+
+            toast.success("Signed in successfully!");
 
             const role = (
                 data?.user as { role?: string } | undefined
@@ -47,8 +74,9 @@ export default function SignInPage() {
             router.replace(getDashboardPath(role));
             router.refresh();
 
-        } catch {
-            setError("Something went wrong. Please try again.");
+        } catch (error) {
+            console.error("Sign in failed:", error);
+            toast.error("Something went wrong. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -80,7 +108,9 @@ export default function SignInPage() {
                 </div>
 
                 {/* Sign In Form */}
-                <form onSubmit={handleSignIn} className="space-y-5">
+                <form onSubmit={handleSignIn} noValidate className="space-y-5">
+
+                    {/* Email */}
                     <div>
                         <label
                             htmlFor="email"
@@ -101,11 +131,16 @@ export default function SignInPage() {
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="Enter your email"
-                                required
                                 autoComplete="email"
                                 className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                             />
                         </div>
+
+                        {errors.email && (
+                            <p className="mt-1.5 text-xs text-red-500">
+                                {errors.email}
+                            </p>
+                        )}
                     </div>
 
                     {/* Password */}
@@ -129,7 +164,6 @@ export default function SignInPage() {
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="Enter your password"
-                                required
                                 autoComplete="current-password"
                                 className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-12 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                             />
@@ -147,16 +181,13 @@ export default function SignInPage() {
                                 )}
                             </button>
                         </div>
-                    </div>
 
-                    {error && (
-                        <p
-                            role="alert"
-                            className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600"
-                        >
-                            {error}
-                        </p>
-                    )}
+                        {errors.password && (
+                            <p className="mt-1.5 text-xs text-red-500">
+                                {errors.password}
+                            </p>
+                        )}
+                    </div>
 
                     <button
                         type="submit"

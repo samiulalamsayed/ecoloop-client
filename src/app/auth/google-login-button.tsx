@@ -1,24 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import { getDashboardPath } from "@/lib/auth-redirect";
+import { toast } from "sonner";
 
 export default function GoogleLoginButton() {
     const [loading, setLoading] = useState(false);
-    const router = useRouter();
 
     const handleGoogleLogin = async () => {
         setLoading(true);
 
         try {
-            await authClient.signIn.social({
+            const { error } = await authClient.signIn.social({
                 provider: "google",
-                callbackURL: "/auth/callback",
+                callbackURL: "http://localhost:3000/auth/callback",
             });
+
+            if (error) {
+                toast.error(error.message || "Google login failed.");
+                setLoading(false);
+            }
         } catch (error) {
             console.error("Google login failed:", error);
+
+            toast.error("Unable to connect with Google. Please try again.");
             setLoading(false);
         }
     };
@@ -28,7 +33,7 @@ export default function GoogleLoginButton() {
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
             <svg
                 viewBox="0 0 48 48"

@@ -14,8 +14,9 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
-import GoogleLoginButton from "@/components/auth/google-login-button";
+import GoogleLoginButton from "@/app/auth/google-login-button";
 import { getDashboardPath } from "@/lib/auth-redirect";
+import { toast } from "sonner";
 
 export default function SignUpPage() {
     const router = useRouter();
@@ -30,29 +31,53 @@ export default function SignUpPage() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+
+    const [errors, setErrors] = useState({
+        name: "",
+        email: "",
+        phoneNumber: "",
+        password: "",
+        confirmPassword: "",
+    });
 
     const handleSignUp = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setError("");
+
+        const newErrors = {
+            name: "",
+            email: "",
+            phoneNumber: "",
+            password: "",
+            confirmPassword: "",
+        };
 
         if (!name.trim()) {
-            setError("Full name is required.");
-            return;
+            newErrors.name = "Full name is required.";
+        }
+
+        if (!email.trim()) {
+            newErrors.email = "Email address is required.";
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            newErrors.email = "Please enter a valid email address.";
         }
 
         if (!phoneNumber.trim()) {
-            setError("Phone number is required.");
-            return;
-        }
-
-        if (password !== confirmPassword) {
-            setError("Passwords do not match.");
-            return;
+            newErrors.phoneNumber = "Phone number is required.";
         }
 
         if (password.length < 8) {
-            setError("Password must be at least 8 characters long.");
+            newErrors.password = "Password must be at least 8 characters.";
+        }
+
+        if (!confirmPassword) {
+            newErrors.confirmPassword = "Please confirm your password.";
+        } else if (password !== confirmPassword) {
+            newErrors.confirmPassword = "Passwords do not match.";
+        }
+
+        setErrors(newErrors);
+
+        if (Object.values(newErrors).some(Boolean)) {
             return;
         }
 
@@ -60,17 +85,19 @@ export default function SignUpPage() {
 
         try {
             const { data, error } = await authClient.signUp.email({
-                name,
-                email,
+                name: name.trim(),
+                email: email.trim(),
                 password,
-                phoneNumber,
+                phoneNumber: phoneNumber.trim(),
                 callbackURL: "/",
             });
 
             if (error) {
-                setError(error.message || "Unable to create your account.");
+                toast.error(error.message || "Registration failed.");
                 return;
             }
+
+            toast.success("Your account has been created successfully!");
 
             const role = (
                 data?.user as { role?: string } | undefined
@@ -79,8 +106,9 @@ export default function SignUpPage() {
             router.replace(getDashboardPath(role));
             router.refresh();
 
-        } catch {
-            setError("Something went wrong. Please try again.");
+        } catch (error) {
+            console.error("Registration failed:", error);
+            toast.error("Something went wrong. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -112,7 +140,7 @@ export default function SignUpPage() {
                 </div>
 
                 {/* Sign Up Form */}
-                <form onSubmit={handleSignUp} className="space-y-4">
+                <form onSubmit={handleSignUp} noValidate className="space-y-4">
 
                     {/* Full Name */}
                     <div>
@@ -134,6 +162,12 @@ export default function SignUpPage() {
                                 className="h-12 w-full rounded-xl border border-gray-200 pl-11 pr-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                             />
                         </div>
+
+                        {errors.name && (
+                            <p className="mt-1.5 text-xs text-red-500">
+                                {errors.name}
+                            </p>
+                        )}
                     </div>
 
                     {/* Email */}
@@ -156,6 +190,12 @@ export default function SignUpPage() {
                                 className="h-12 w-full rounded-xl border border-gray-200 pl-11 pr-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                             />
                         </div>
+
+                        {errors.email && (
+                            <p className="mt-1.5 text-xs text-red-500">
+                                {errors.email}
+                            </p>
+                        )}
                     </div>
 
                     {/* Phone Number */}
@@ -178,6 +218,12 @@ export default function SignUpPage() {
                                 className="h-12 w-full rounded-xl border border-gray-200 pl-11 pr-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
                             />
                         </div>
+
+                        {errors.phoneNumber && (
+                            <p className="mt-1.5 text-xs text-red-500">
+                                {errors.phoneNumber}
+                            </p>
+                        )}
                     </div>
 
                     {/* Password */}
@@ -209,6 +255,12 @@ export default function SignUpPage() {
                                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                         </div>
+
+                        {errors.password && (
+                            <p className="mt-1.5 text-xs text-red-500">
+                                {errors.password}
+                            </p>
+                        )}
                     </div>
 
                     {/* Confirm Password */}
@@ -240,13 +292,13 @@ export default function SignUpPage() {
                                 {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                         </div>
-                    </div>
 
-                    {error && (
-                        <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
-                            {error}
-                        </p>
-                    )}
+                        {errors.confirmPassword && (
+                            <p className="mt-1.5 text-xs text-red-500">
+                                {errors.confirmPassword}
+                            </p>
+                        )}
+                    </div>
 
                     <button
                         type="submit"
