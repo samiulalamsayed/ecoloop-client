@@ -20,6 +20,7 @@ interface WasteItem {
     recyclableWeight?: number;
     nonRecyclableWeight?: number;
     processingNotes?: string;
+    recyclingCenter?: string;
     processingStatus?: "PENDING" | "PROCESSED";
 }
 
@@ -29,6 +30,17 @@ interface WasteRequest {
     status: string;
     paymentStatus: string;
     items: WasteItem[];
+}
+
+interface RecyclingCenter {
+    _id: string;
+    name: string;
+    address: string;
+}
+
+interface RecyclingCenterResponse {
+    success: boolean;
+    data: RecyclingCenter[];
 }
 
 interface ApiResponse {
@@ -42,6 +54,7 @@ interface RecyclingItemForm {
     recyclableWeight: string;
     nonRecyclableWeight: string;
     processingNotes: string;
+    recyclingCenter: string;
 }
 
 export default function OperatorRecyclingPage() {
@@ -52,9 +65,18 @@ export default function OperatorRecyclingPage() {
     const [loading, setLoading] = useState(true);
     const [savingId, setSavingId] = useState<string | null>(null);
     const [error, setError] = useState("");
+    const [centers, setCenters] = useState<RecyclingCenter[]>([]);
 
     async function fetchRequests() {
         try {
+
+            const centerResponse =
+                await apiRequest<RecyclingCenterResponse>(
+                    "/api/recycling/centers"
+                );
+
+            setCenters(centerResponse.data || []);
+
             setLoading(true);
             setError("");
 
@@ -84,6 +106,7 @@ export default function OperatorRecyclingPage() {
                             ? String(item.nonRecyclableWeight)
                             : "",
                     processingNotes: item.processingNotes || "",
+                    recyclingCenter: item.recyclingCenter || "",
                 }));
             });
 
@@ -173,6 +196,7 @@ export default function OperatorRecyclingPage() {
                             item.nonRecyclableWeight
                         ),
                         processingNotes: item.processingNotes,
+                        recyclingCenter: item.recyclingCenter || undefined,
                     })),
                 }),
             });
@@ -348,9 +372,9 @@ export default function OperatorRecyclingPage() {
 
                                             <span
                                                 className={`rounded-full px-3 py-1 text-xs font-semibold ${item.processingStatus ===
-                                                        "PROCESSED"
-                                                        ? "bg-green-100 text-green-700"
-                                                        : "bg-amber-50 text-amber-700"
+                                                    "PROCESSED"
+                                                    ? "bg-green-100 text-green-700"
+                                                    : "bg-amber-50 text-amber-700"
                                                     }`}
                                             >
                                                 {item.processingStatus ||
@@ -433,6 +457,36 @@ export default function OperatorRecyclingPage() {
 
                                         <div className="mt-4">
                                             <label className="mb-2 block text-sm font-medium text-gray-700">
+                                                Recycling Center (Optional)
+                                            </label>
+
+                                            <select
+                                                disabled={item.processingStatus === "PROCESSED"}
+                                                value={form.recyclingCenter}
+                                                onChange={(event) =>
+                                                    updateForm(
+                                                        request._id,
+                                                        index,
+                                                        "recyclingCenter",
+                                                        event.target.value
+                                                    )
+                                                }
+                                                className="w-full rounded-xl border border-gray-200 px-3 py-3 text-sm outline-none focus:border-green-500 disabled:bg-gray-100"
+                                            >
+                                                <option value="">
+                                                    Select a recycling center (optional)
+                                                </option>
+
+                                                {centers.map((center) => (
+                                                    <option key={center._id} value={center._id}>
+                                                        {center.name} — {center.address}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div className="mt-4">
+                                            <label className="mb-2 block text-sm font-medium text-gray-700">
                                                 Processing Notes (Optional)
                                             </label>
 
@@ -461,8 +515,8 @@ export default function OperatorRecyclingPage() {
                                             "" && (
                                                 <div
                                                     className={`mt-4 rounded-lg p-3 text-sm ${isValid
-                                                            ? "bg-green-50 text-green-700"
-                                                            : "bg-red-50 text-red-700"
+                                                        ? "bg-green-50 text-green-700"
+                                                        : "bg-red-50 text-red-700"
                                                         }`}
                                                 >
                                                     {isValid
