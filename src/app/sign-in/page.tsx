@@ -1,0 +1,169 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Leaf, LockKeyhole, Mail } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
+import GoogleLoginButton from "@/components/auth/google-login-button";
+
+export default function SignInPage() {
+    const router = useRouter();
+
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+
+        setError("");
+        setLoading(true);
+
+        try {
+            const { error } = await authClient.signIn.email({
+                email,
+                password,
+                callbackURL: "/",
+            });
+
+            if (error) {
+                setError(error.message || "Invalid email or password.");
+                return;
+            }
+
+            router.push("/");
+            router.refresh();
+        } catch {
+            setError("Something went wrong. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <main className="flex flex-1 items-center justify-center bg-[#f5faf5] px-5 py-12 sm:py-16">
+            <div className="w-full max-w-md rounded-2xl border border-gray-100 bg-white p-6 shadow-xl shadow-green-900/5 sm:p-9">
+
+                {/* Brand */}
+                <div className="mb-8 text-center">
+                    <Link href="/" className="inline-flex items-center gap-2">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-600 text-white">
+                            <Leaf size={25} />
+                        </div>
+
+                        <span className="text-2xl font-bold text-gray-900">
+                            Eco<span className="text-green-600">Loop</span>
+                        </span>
+                    </Link>
+
+                    <h1 className="mt-7 text-2xl font-bold text-gray-900 sm:text-3xl">
+                        Welcome Back!
+                    </h1>
+
+                    <p className="mt-2 text-sm text-gray-500">
+                        Sign in to continue to your EcoLoop account.
+                    </p>
+                </div>
+
+                {/* Sign In Form */}
+                <form onSubmit={handleSignIn} className="space-y-5">
+                    <div>
+                        <label
+                            htmlFor="email"
+                            className="mb-2 block text-sm font-semibold text-gray-700"
+                        >
+                            Email Address
+                        </label>
+
+                        <div className="relative">
+                            <Mail
+                                size={18}
+                                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                            />
+
+                            <input
+                                id="email"
+                                type="email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder="Enter your email"
+                                required
+                                autoComplete="email"
+                                className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label
+                            htmlFor="password"
+                            className="mb-2 block text-sm font-semibold text-gray-700"
+                        >
+                            Password
+                        </label>
+
+                        <div className="relative">
+                            <LockKeyhole
+                                size={18}
+                                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                            />
+
+                            <input
+                                id="password"
+                                type="password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder="Enter your password"
+                                required
+                                autoComplete="current-password"
+                                className="h-12 w-full rounded-xl border border-gray-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
+                            />
+                        </div>
+                    </div>
+
+                    {error && (
+                        <p
+                            role="alert"
+                            className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600"
+                        >
+                            {error}
+                        </p>
+                    )}
+
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className="flex h-12 w-full items-center justify-center rounded-xl bg-green-600 px-5 text-sm font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        {loading ? "Signing in..." : "Sign In"}
+                    </button>
+                </form>
+
+                {/* Divider */}
+                <div className="my-6 flex items-center gap-4">
+                    <div className="h-px flex-1 bg-gray-200" />
+                    <span className="text-xs text-gray-400">
+                        OR CONTINUE WITH
+                    </span>
+                    <div className="h-px flex-1 bg-gray-200" />
+                </div>
+
+                {/* Google Sign In */}
+                <GoogleLoginButton />
+
+                {/* Sign Up Link */}
+                <p className="mt-7 text-center text-sm text-gray-500">
+                    Don&apos;t have an account?{" "}
+                    <Link
+                        href="/sign-up"
+                        className="font-semibold text-green-600 hover:text-green-700"
+                    >
+                        Sign Up
+                    </Link>
+                </p>
+            </div>
+        </main>
+    );
+}
