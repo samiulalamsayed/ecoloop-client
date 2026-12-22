@@ -32,20 +32,29 @@ export default function Navbar() {
     const { data: session, isPending } = authClient.useSession();
 
     const user = session?.user as
-        | ({
+        | {
             id: string;
             name: string;
             email: string;
             role?: string;
-        })
+        }
         | undefined;
 
+    // Role-based Dashboard Route
     const dashboardPath =
         user?.role === "admin"
             ? "/admin/dashboard"
             : user?.role === "operator"
                 ? "/operator/dashboard"
                 : "/dashboard";
+
+    // Role-based Profile Route
+    const profilePath =
+        user?.role === "admin"
+            ? "/admin/profile"
+            : user?.role === "operator"
+                ? "/operator/profile"
+                : "/dashboard/profile";
 
     const handleSignOut = async () => {
         setIsSigningOut(true);
@@ -105,11 +114,11 @@ export default function Navbar() {
 
                 {/* Desktop Authentication */}
                 <div className="hidden items-center gap-3 md:flex">
-
                     {isPending ? (
                         <div className="h-10 w-28 animate-pulse rounded-lg bg-green-50" />
                     ) : session ? (
                         <>
+                            {/* Dashboard */}
                             <Link
                                 href={dashboardPath}
                                 className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-green-700 transition-colors hover:bg-green-50"
@@ -154,8 +163,9 @@ export default function Navbar() {
                                             </p>
                                         </div>
 
+                                        {/* My Profile */}
                                         <Link
-                                            href="/dashboard/profile"
+                                            href={profilePath}
                                             onClick={() =>
                                                 setIsProfileOpen(false)
                                             }
@@ -165,6 +175,7 @@ export default function Navbar() {
                                             My Profile
                                         </Link>
 
+                                        {/* Sign Out */}
                                         <button
                                             type="button"
                                             onClick={handleSignOut}
@@ -214,7 +225,6 @@ export default function Navbar() {
             {/* Mobile Navigation */}
             {isMenuOpen && (
                 <div className="border-t border-green-100 bg-white px-5 py-5 shadow-lg md:hidden">
-
                     <div className="flex flex-col gap-1">
                         {navLinks.map((link) => (
                             <Link
@@ -230,10 +240,8 @@ export default function Navbar() {
 
                     {!isPending && (
                         <div className="mt-4 border-t border-green-100 pt-4">
-
                             {session ? (
                                 <div className="space-y-2">
-
                                     <div className="px-4 py-2">
                                         <p className="text-sm font-semibold text-gray-800">
                                             {user?.name}
@@ -244,6 +252,7 @@ export default function Navbar() {
                                         </p>
                                     </div>
 
+                                    {/* Dashboard */}
                                     <Link
                                         href={dashboardPath}
                                         onClick={() => setIsMenuOpen(false)}
@@ -253,8 +262,9 @@ export default function Navbar() {
                                         Dashboard
                                     </Link>
 
+                                    {/* My Profile */}
                                     <Link
-                                        href="/dashboard/profile"
+                                        href={profilePath}
                                         onClick={() => setIsMenuOpen(false)}
                                         className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-700 hover:bg-green-50"
                                     >
@@ -262,6 +272,7 @@ export default function Navbar() {
                                         My Profile
                                     </Link>
 
+                                    {/* Sign Out */}
                                     <button
                                         type="button"
                                         onClick={handleSignOut}
