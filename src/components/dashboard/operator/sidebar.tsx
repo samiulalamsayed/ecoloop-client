@@ -110,8 +110,8 @@ export default function OperatorSidebar() {
                                 href={item.href}
                                 onClick={() => setIsOpen(false)}
                                 className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${isActive
-                                        ? "bg-green-50 text-green-700"
-                                        : "text-gray-600 hover:bg-gray-50 hover:text-green-700"
+                                    ? "bg-green-50 text-green-700"
+                                    : "text-gray-600 hover:bg-gray-50 hover:text-green-700"
                                     }`}
                             >
                                 <Icon className="h-5 w-5 shrink-0" />
@@ -119,9 +119,22 @@ export default function OperatorSidebar() {
                             </Link>
                         );
                     })}
+
+                    {/* Profile Section */}
+                    <Link
+                        href="/operator/profile"
+                        onClick={() => setIsOpen(false)}
+                        className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${pathname === "/operator/profile"
+                            ? "bg-green-50 text-green-700"
+                            : "text-gray-600 hover:bg-gray-50 hover:text-green-700"
+                            }`}
+                    >
+                        <UserRound className="h-5 w-5 shrink-0" />
+                        My Profile
+                    </Link>
                 </nav>
 
-                {/* Operator Profile */}
+                {/* Operator Info */}
                 <div className="border-t border-gray-100 p-4">
                     <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
