@@ -7,8 +7,10 @@ import type {
 export interface DashboardStats {
     totalRequests: number;
     pendingRequests: number;
-    completedRequests: number;
-    totalRecycledWaste: number;
+    scheduledPickups: number;
+    completedCollections: number;
+    totalWasteCollected: number;
+    totalAmountPaid: number;
 }
 
 export async function getCustomerDashboardData() {
@@ -22,29 +24,40 @@ export async function getCustomerDashboardData() {
         totalRequests: requests.length,
 
         pendingRequests: requests.filter((request) =>
-            ["REQUESTED", "APPROVED", "SCHEDULED"].includes(request.status)
+            ["REQUESTED", "APPROVED"].includes(request.status)
         ).length,
 
-        completedRequests: requests.filter(
+        scheduledPickups: requests.filter(
+            (request) => request.status === "SCHEDULED"
+        ).length,
+
+        completedCollections: requests.filter(
             (request) => request.status === "COMPLETED"
         ).length,
 
-        totalRecycledWaste: requests
-            .filter((request) => request.status === "COMPLETED")
+        totalWasteCollected: requests.reduce(
+            (total, request) =>
+                total +
+                request.items.reduce(
+                    (itemTotal, item) =>
+                        itemTotal + (item.actualWeight || 0),
+                    0
+                ),
+            0
+        ),
+
+        totalAmountPaid: requests
+            .filter((request) => request.paymentStatus === "PAID")
             .reduce(
                 (total, request) =>
-                    total +
-                    request.items.reduce(
-                        (itemTotal, item) =>
-                            itemTotal + (item.actualWeight || 0),
-                        0
-                    ),
+                    total + (request.finalFee || 0),
                 0
             ),
     };
 
     return {
         stats,
+        requests,
         recentRequests: requests.slice(0, 5),
     };
 }
