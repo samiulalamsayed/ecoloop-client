@@ -15,6 +15,8 @@ import {
     FileText,
     Recycle,
     CheckCircle2,
+    CreditCard,
+    Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -97,6 +99,7 @@ export default function RequestDetailsPage() {
     const params = useParams<{ id: string }>();
     const [request, setRequest] = useState<RequestDetails | null>(null);
     const [loading, setLoading] = useState(true);
+    const [paymentLoading, setPaymentLoading] = useState(false);
 
     useEffect(() => {
         async function loadRequestDetails() {
@@ -122,6 +125,38 @@ export default function RequestDetailsPage() {
             loadRequestDetails();
         }
     }, [params.id]);
+
+    const handlePayment = async () => {
+        try {
+            setPaymentLoading(true);
+
+            const response = await apiRequest<{
+                success: boolean;
+                message: string;
+                data: {
+                    transactionId: string;
+                    amount: number;
+                    gatewayUrl: string;
+                };
+            }>(`/api/payments/initiate/${params.id}`, {
+                method: "POST",
+            });
+
+            if (!response.data.gatewayUrl) {
+                throw new Error("Payment gateway URL not found!");
+            }
+
+            window.location.href = response.data.gatewayUrl;
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to initiate payment!"
+            );
+
+            setPaymentLoading(false);
+        }
+    };
 
     if (loading) {
         return (
@@ -629,10 +664,53 @@ export default function RequestDetailsPage() {
                                         Payment Status
                                     </p>
 
-                                    <span className="mt-2 inline-block rounded-full bg-green-50 px-3 py-1.5 text-xs font-bold text-green-700">
+                                    <span
+                                        className={`mt-2 inline-block rounded-full px-3 py-1.5 text-xs font-bold ${request.paymentStatus === "PAID"
+                                            ? "bg-green-50 text-green-700"
+                                            : request.paymentStatus === "PENDING"
+                                                ? "bg-amber-50 text-amber-700"
+                                                : request.paymentStatus === "FAILED"
+                                                    ? "bg-red-50 text-red-700"
+                                                    : "bg-orange-50 text-orange-700"
+                                            }`}
+                                    >
                                         {formatStatus(request.paymentStatus)}
                                     </span>
                                 </div>
+
+                                {/* Pay Now Button */}
+                                {request.status === "AWAITING_PAYMENT" &&
+                                    request.paymentStatus !== "PAID" && (
+                                        <button
+                                            onClick={handlePayment}
+                                            disabled={paymentLoading || request.paymentStatus === "PENDING"}
+                                            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                            {paymentLoading ? (
+                                                <>
+                                                    <Loader2 size={18} className="animate-spin" />
+                                                    Processing...
+                                                </>
+                                            ) : request.paymentStatus === "PENDING" ? (
+                                                <>
+                                                    <Clock3 size={18} />
+                                                    Payment Processing
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <CreditCard size={18} />
+                                                    Pay Now
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
+
+                                {request.paymentStatus === "PAID" && (
+                                    <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-green-50 px-5 py-3 text-sm font-bold text-green-700">
+                                        <CheckCircle2 size={18} />
+                                        Payment Completed
+                                    </div>
+                                )}
                             </div>
                         </section>
 
