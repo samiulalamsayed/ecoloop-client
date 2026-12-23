@@ -494,44 +494,66 @@ export default function AdminCategoriesPage() {
 
                 {/* Pagination */}
                 {!loading && totalCategories > 0 && (
-                    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-4 border-t border-gray-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
 
                         {/* Showing Information */}
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-gray-500">
                             Showing{" "}
-                            <span className="font-semibold text-slate-800">
+                            <span className="font-semibold text-gray-800">
                                 {(currentPage - 1) * limit + 1}
                             </span>
-                            {" - "}
-                            <span className="font-semibold text-slate-800">
+                            {" "}to{" "}
+                            <span className="font-semibold text-gray-800">
                                 {Math.min(currentPage * limit, totalCategories)}
                             </span>
-                            {" of "}
-                            <span className="font-semibold text-slate-800">
+                            {" "}of{" "}
+                            <span className="font-semibold text-gray-800">
                                 {totalCategories}
                             </span>
-                            {" categories"}
+                            {" "}categories
                         </p>
 
                         {/* Pagination Buttons */}
-                        <div className="flex items-center justify-center gap-2">
+                        <div className="flex items-center justify-between gap-2 sm:justify-end">
 
                             <button
-                                onClick={() => setCurrentPage((prev) => prev - 1)}
-                                disabled={currentPage === 1}
-                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                onClick={() =>
+                                    setCurrentPage((prev) => Math.max(1, prev - 1))
+                                }
+                                disabled={currentPage <= 1}
+                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 Previous
                             </button>
 
-                            <span className="rounded-lg bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700">
-                                {currentPage} / {totalPages}
-                            </span>
+                            {totalPages > 0 && (
+                                <div className="flex items-center gap-1">
+                                    {Array.from(
+                                        { length: totalPages },
+                                        (_, index) => index + 1
+                                    ).map((pageNumber) => (
+                                        <button
+                                            key={pageNumber}
+                                            onClick={() => setCurrentPage(pageNumber)}
+                                            className={`h-9 min-w-9 rounded-lg px-3 text-sm font-medium transition ${currentPage === pageNumber
+                                                    ? "bg-green-600 text-white"
+                                                    : "text-gray-600 hover:bg-gray-100"
+                                                }`}
+                                        >
+                                            {pageNumber}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
 
                             <button
-                                onClick={() => setCurrentPage((prev) => prev + 1)}
-                                disabled={currentPage >= totalPages}
-                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                onClick={() =>
+                                    setCurrentPage((prev) =>
+                                        Math.min(totalPages, prev + 1)
+                                    )
+                                }
+                                disabled={currentPage >= totalPages || totalPages === 0}
+                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 Next
                             </button>
