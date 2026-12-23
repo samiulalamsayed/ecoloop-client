@@ -26,6 +26,14 @@ interface ApiResponse<T> {
     success: boolean;
     message: string;
     data: T;
+    pagination?: {
+        currentPage: number;
+        perPage: number;
+        totalCategories: number;
+        totalPages: number;
+        hasNextPage: boolean;
+        hasPrevPage: boolean;
+    };
 }
 
 interface CategoryForm {
@@ -51,6 +59,13 @@ export default function AdminCategoriesPage() {
     const [uploading, setUploading] = useState(false);
 
     const [search, setSearch] = useState("");
+    const [status, setStatus] = useState("all");
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCategories, setTotalCategories] = useState(0);
+
+    const limit = 10;
+
     const [modalOpen, setModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<CategoryForm>(initialForm);
@@ -58,16 +73,42 @@ export default function AdminCategoriesPage() {
 
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const [deleteTarget, setDeleteTarget] = useState<WasteCategory | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    const [toast, setToast] = useState<{
+        type: "success" | "error";
+        text: string;
+    } | null>(null);
+
+    useEffect(() => {
+        if (!toast) return;
+
+        const timer = setTimeout(() => {
+            setToast(null);
+        }, 3000);
+
+        return () => clearTimeout(timer);
+    }, [toast]);
 
     const fetchCategories = async () => {
         try {
             setLoading(true);
 
-            const response = await apiRequest<ApiResponse<WasteCategory[]>>(
-                "/api/waste-categories"
-            );
+            const params = new URLSearchParams({
+                search,
+                status,
+                page: String(currentPage),
+                limit: String(limit),
+            });
+
+            const response = await apiRequest<
+                ApiResponse<WasteCategory[]>
+            >(`/api/waste-categories?${params.toString()}`);
 
             setCategories(response.data);
+            setTotalCategories(response.pagination?.totalCategories ?? 0);
+            setTotalPages(response.pagination?.totalPages ?? 1);
         } catch (err) {
             setError(
                 err instanceof Error
@@ -80,8 +121,12 @@ export default function AdminCategoriesPage() {
     };
 
     useEffect(() => {
-        fetchCategories();
-    }, []);
+        const timer = setTimeout(() => {
+            fetchCategories();
+        }, 400);
+
+        return () => clearTimeout(timer);
+    }, [search, status, currentPage]);
 
     const openCreateModal = () => {
         setEditingId(null);
@@ -187,14 +232,20 @@ export default function AdminCategoriesPage() {
                     }
                 );
 
-                setMessage("Category updated successfully!");
+                setToast({
+                    type: "success",
+                    text: "Category updated successfully!",
+                });
             } else {
                 await apiRequest("/api/waste-categories", {
                     method: "POST",
                     body: JSON.stringify(payload),
                 });
 
-                setMessage("Category created successfully!");
+                setToast({
+                    type: "success",
+                    text: "Category created successfully!",
+                });
             }
 
             setModalOpen(false);
@@ -213,41 +264,67 @@ export default function AdminCategoriesPage() {
         }
     };
 
-    const handleDelete = async (category: WasteCategory) => {
-        const confirmed = window.confirm(
-            `Are you sure you want to delete "${category.name}"?`
-        );
+    const handleDelete = (category: WasteCategory) => {
+        setDeleteTarget(category);
+    };
 
-        if (!confirmed) return;
+    const confirmDelete = async () => {
+        if (!deleteTarget) return;
 
         try {
-            setError("");
-            setMessage("");
+            setDeleting(true);
 
             const response = await apiRequest<ApiResponse<WasteCategory>>(
-                `/api/waste-categories/${category._id}`,
+                `/api/waste-categories/${deleteTarget._id}`,
                 {
                     method: "DELETE",
                 }
             );
 
-            setMessage(response.message);
+            setToast({
+                type: "success",
+                text: response.message,
+            });
+
+            setDeleteTarget(null);
             await fetchCategories();
         } catch (err) {
-            setError(
-                err instanceof Error
+            setToast({
+                type: "error",
+                text: err instanceof Error
                     ? err.message
-                    : "Failed to delete category."
-            );
+                    : "Failed to delete category.",
+            });
+        } finally {
+            setDeleting(false);
         }
     };
 
-    const filteredCategories = categories.filter((category) =>
-        category.name.toLowerCase().includes(search.toLowerCase())
-    );
-
     return (
         <main className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+
+            {toast && (
+                <div
+                    className={`fixed right-5 top-5 z-[100] flex items-center gap-3 rounded-xl border px-5 py-4 shadow-lg transition-all ${toast.type === "success"
+                        ? "border-emerald-200 bg-white text-emerald-700"
+                        : "border-red-200 bg-white text-red-600"
+                        }`}
+                >
+                    <span className="text-lg">
+                        {toast.type === "success" ? "✓" : "✕"}
+                    </span>
+
+                    <p className="text-sm font-medium">{toast.text}</p>
+
+                    <button
+                        onClick={() => setToast(null)}
+                        className="ml-3 text-slate-400 hover:text-slate-700"
+                    >
+                        <X size={16} />
+                    </button>
+                </div>
+            )}
+
             <div className="mx-auto max-w-7xl space-y-6">
 
                 {/* Header */}
@@ -271,41 +348,50 @@ export default function AdminCategoriesPage() {
                     </button>
                 </div>
 
-                {/* Notifications */}
-                {message && (
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                        {message}
+                {/* Search, Filter and Summary */}
+                <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                        {/* Search */}
+                        <div className="relative w-full sm:w-72">
+                            <Search
+                                size={18}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                            />
+
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => {
+                                    setSearch(e.target.value);
+                                    setCurrentPage(1);
+                                }}
+                                placeholder="Search name or description..."
+                                className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                            />
+                        </div>
+
+                        {/* Status Filter */}
+                        <select
+                            value={status}
+                            onChange={(e) => {
+                                setStatus(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-emerald-500"
+                        >
+                            <option value="all">All Categories</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
                     </div>
-                )}
 
-                {error && !modalOpen && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                        {error}
-                    </div>
-                )}
-
-                {/* Search and Summary */}
-                <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-                    <div className="relative w-full sm:max-w-sm">
-                        <Search
-                            size={18}
-                            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                        />
-
-                        <input
-                            type="text"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search categories..."
-                            className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                        />
-                    </div>
-
+                    {/* Total Categories */}
                     <div className="flex items-center gap-2 text-sm text-slate-500">
                         <Package size={18} className="text-emerald-600" />
                         Total Categories:
                         <span className="font-bold text-slate-900">
-                            {categories.length}
+                            {totalCategories}
                         </span>
                     </div>
                 </div>
@@ -316,7 +402,7 @@ export default function AdminCategoriesPage() {
                         <div className="flex min-h-64 items-center justify-center">
                             <Loader2 className="animate-spin text-emerald-600" size={30} />
                         </div>
-                    ) : filteredCategories.length === 0 ? (
+                    ) : categories.length === 0 ? (
                         <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-slate-400">
                             <Package size={40} />
                             <p className="text-sm">
@@ -337,7 +423,7 @@ export default function AdminCategoriesPage() {
                                 </thead>
 
                                 <tbody className="divide-y divide-slate-100">
-                                    {filteredCategories.map((category) => (
+                                    {categories.map((category) => (
                                         <tr
                                             key={category._id}
                                             className="transition hover:bg-slate-50"
@@ -405,6 +491,54 @@ export default function AdminCategoriesPage() {
                         </div>
                     )}
                 </div>
+
+                {/* Pagination */}
+                {!loading && totalCategories > 0 && (
+                    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+
+                        {/* Showing Information */}
+                        <p className="text-sm text-slate-500">
+                            Showing{" "}
+                            <span className="font-semibold text-slate-800">
+                                {(currentPage - 1) * limit + 1}
+                            </span>
+                            {" - "}
+                            <span className="font-semibold text-slate-800">
+                                {Math.min(currentPage * limit, totalCategories)}
+                            </span>
+                            {" of "}
+                            <span className="font-semibold text-slate-800">
+                                {totalCategories}
+                            </span>
+                            {" categories"}
+                        </p>
+
+                        {/* Pagination Buttons */}
+                        <div className="flex items-center justify-center gap-2">
+
+                            <button
+                                onClick={() => setCurrentPage((prev) => prev - 1)}
+                                disabled={currentPage === 1}
+                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                Previous
+                            </button>
+
+                            <span className="rounded-lg bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700">
+                                {currentPage} / {totalPages}
+                            </span>
+
+                            <button
+                                onClick={() => setCurrentPage((prev) => prev + 1)}
+                                disabled={currentPage >= totalPages}
+                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                Next
+                            </button>
+
+                        </div>
+                    </div>
+                )}
 
                 {/* Create / Edit Modal */}
                 {modalOpen && (
@@ -607,6 +741,52 @@ export default function AdminCategoriesPage() {
                                 </div>
 
                             </form>
+                        </div>
+                    </div>
+                )}
+                {/* Delete Confirmation Modal */}
+                {deleteTarget && (
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+                        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+                                <Trash2 size={24} />
+                            </div>
+
+                            <h2 className="mt-4 text-xl font-bold text-slate-900">
+                                Delete Category?
+                            </h2>
+
+                            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                                Are you sure you want to delete{" "}
+                                <span className="font-semibold text-slate-800">
+                                    {deleteTarget.name}
+                                </span>
+                                ? This action cannot be undone.
+                            </p>
+
+                            <div className="mt-6 flex justify-end gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setDeleteTarget(null)}
+                                    disabled={deleting}
+                                    className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={confirmDelete}
+                                    disabled={deleting}
+                                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {deleting && (
+                                        <Loader2 size={16} className="animate-spin" />
+                                    )}
+
+                                    {deleting ? "Deleting..." : "Delete"}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}
