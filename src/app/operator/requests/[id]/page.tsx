@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { apiRequest } from "@/lib/api";
 
 interface WasteItem {
+    category: string;
     categoryName: string;
     estimatedWeight: number;
     actualWeight?: number;
@@ -239,7 +240,7 @@ export default function OperatorRequestDetailsPage() {
                     method: "PATCH",
                     body: JSON.stringify({
                         items: request.items.map((item, index) => ({
-                            categoryName: item.categoryName,
+                            category: item.category,
                             actualWeight: actualWeights[index],
                         })),
                         collectionNotes,
