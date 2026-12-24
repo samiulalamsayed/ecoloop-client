@@ -755,7 +755,7 @@ export default function RequestDetailsPage() {
                                                 ) : request.paymentStatus === "PENDING" ? (
                                                     <>
                                                         <Clock3 size={18} />
-                                                        Retry / Check Payment
+                                                        Retry Payment
                                                     </>
                                                 ) : request.paymentStatus === "FAILED" ? (
                                                     <>
@@ -773,8 +773,7 @@ export default function RequestDetailsPage() {
                                             {/* Pending Information */}
                                             {request.paymentStatus === "PENDING" && (
                                                 <p className="mt-2 text-center text-xs leading-5 text-amber-600">
-                                                    Your previous payment may still be processing.
-                                                    We will verify it before allowing another payment.
+                                                    Payment status is being reconciled. Please try again if the payment was unsuccessful.
                                                 </p>
                                             )}
 
