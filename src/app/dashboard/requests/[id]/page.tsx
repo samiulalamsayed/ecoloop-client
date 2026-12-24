@@ -104,12 +104,38 @@ export default function RequestDetailsPage() {
     useEffect(() => {
         async function loadRequestDetails() {
             try {
-                const response =
-                    await apiRequest<RequestDetailsResponse>(
-                        `/api/waste-requests/${params.id}`
-                    );
+                // Check pending payment status first
+                try {
+                    const paymentResponse = await apiRequest<{
+                        success: boolean;
+                        message: string;
+                        data: {
+                            requestStatus: string;
+                            paymentStatus: string;
+                        };
+                    }>(`/api/payments/request/${params.id}/status`);
 
-                setRequest(response.data);
+                    // Fetch updated request details
+                    const response =
+                        await apiRequest<RequestDetailsResponse>(
+                            `/api/waste-requests/${params.id}`
+                        );
+
+                    setRequest({
+                        ...response.data,
+                        status: paymentResponse.data.requestStatus,
+                        paymentStatus: paymentResponse.data.paymentStatus,
+                    });
+                } catch {
+                    // If payment verification is temporarily unavailable,
+                    // still load the request details.
+                    const response =
+                        await apiRequest<RequestDetailsResponse>(
+                            `/api/waste-requests/${params.id}`
+                        );
+
+                    setRequest(response.data);
+                }
             } catch (error) {
                 toast.error(
                     error instanceof Error
@@ -130,6 +156,8 @@ export default function RequestDetailsPage() {
         try {
             setPaymentLoading(true);
 
+            // Let the backend reconcile any existing pending transaction
+            // before deciding whether a new payment session can be created.
             const response = await apiRequest<{
                 success: boolean;
                 message: string;
@@ -143,7 +171,9 @@ export default function RequestDetailsPage() {
             });
 
             if (!response.data.gatewayUrl) {
-                throw new Error("Payment gateway URL not found!");
+                throw new Error(
+                    response.message || "Payment gateway URL not found!"
+                );
             }
 
             window.location.href = response.data.gatewayUrl;
@@ -151,9 +181,33 @@ export default function RequestDetailsPage() {
             toast.error(
                 error instanceof Error
                     ? error.message
-                    : "Failed to initiate payment!"
+                    : "Payment operation failed!"
             );
 
+            // Refresh the displayed payment state after the backend response.
+            try {
+                const statusResponse = await apiRequest<{
+                    success: boolean;
+                    message: string;
+                    data: {
+                        requestStatus: string;
+                        paymentStatus: string;
+                    };
+                }>(`/api/payments/request/${params.id}/status`);
+
+                setRequest((previous) =>
+                    previous
+                        ? {
+                            ...previous,
+                            status: statusResponse.data.requestStatus,
+                            paymentStatus: statusResponse.data.paymentStatus,
+                        }
+                        : previous
+                );
+            } catch {
+                // Keep the currently displayed request data if refresh fails.
+            }
+        } finally {
             setPaymentLoading(false);
         }
     };
@@ -637,6 +691,7 @@ export default function RequestDetailsPage() {
                             </div>
 
                             <div className="space-y-4">
+                                {/* Estimated Fee */}
                                 <div className="flex justify-between gap-3 text-sm">
                                     <span className="text-gray-500">
                                         Estimated Fee
@@ -647,6 +702,7 @@ export default function RequestDetailsPage() {
                                     </span>
                                 </div>
 
+                                {/* Final Fee */}
                                 <div className="flex justify-between gap-3 text-sm">
                                     <span className="text-gray-500">
                                         Final Fee
@@ -659,6 +715,7 @@ export default function RequestDetailsPage() {
                                     </span>
                                 </div>
 
+                                {/* Payment Status */}
                                 <div className="border-t border-gray-100 pt-4">
                                     <p className="text-xs text-gray-500">
                                         Payment Status
@@ -678,33 +735,60 @@ export default function RequestDetailsPage() {
                                     </span>
                                 </div>
 
-                                {/* Pay Now Button */}
+                                {/* Payment Action */}
                                 {request.status === "AWAITING_PAYMENT" &&
                                     request.paymentStatus !== "PAID" && (
-                                        <button
-                                            onClick={handlePayment}
-                                            disabled={paymentLoading || request.paymentStatus === "PENDING"}
-                                            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
-                                        >
-                                            {paymentLoading ? (
-                                                <>
-                                                    <Loader2 size={18} className="animate-spin" />
-                                                    Processing...
-                                                </>
-                                            ) : request.paymentStatus === "PENDING" ? (
-                                                <>
-                                                    <Clock3 size={18} />
-                                                    Payment Processing
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <CreditCard size={18} />
-                                                    Pay Now
-                                                </>
+                                        <div className="mt-5">
+                                            <button
+                                                onClick={handlePayment}
+                                                disabled={paymentLoading}
+                                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                            >
+                                                {paymentLoading ? (
+                                                    <>
+                                                        <Loader2
+                                                            size={18}
+                                                            className="animate-spin"
+                                                        />
+                                                        Processing...
+                                                    </>
+                                                ) : request.paymentStatus === "PENDING" ? (
+                                                    <>
+                                                        <Clock3 size={18} />
+                                                        Retry / Check Payment
+                                                    </>
+                                                ) : request.paymentStatus === "FAILED" ? (
+                                                    <>
+                                                        <CreditCard size={18} />
+                                                        Retry Payment
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <CreditCard size={18} />
+                                                        Pay Now
+                                                    </>
+                                                )}
+                                            </button>
+
+                                            {/* Pending Information */}
+                                            {request.paymentStatus === "PENDING" && (
+                                                <p className="mt-2 text-center text-xs leading-5 text-amber-600">
+                                                    Your previous payment may still be processing.
+                                                    We will verify it before allowing another payment.
+                                                </p>
                                             )}
-                                        </button>
+
+                                            {/* Failed Information */}
+                                            {request.paymentStatus === "FAILED" && (
+                                                <p className="mt-2 text-center text-xs leading-5 text-red-500">
+                                                    Your previous payment was unsuccessful.
+                                                    You can retry your payment.
+                                                </p>
+                                            )}
+                                        </div>
                                     )}
 
+                                {/* Paid Information */}
                                 {request.paymentStatus === "PAID" && (
                                     <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-green-50 px-5 py-3 text-sm font-bold text-green-700">
                                         <CheckCircle2 size={18} />

@@ -7,6 +7,7 @@ import {
     CheckCircle2,
     XCircle,
     Clock3,
+    AlertCircle,
     ArrowRight,
     ReceiptText,
 } from "lucide-react";
@@ -14,7 +15,7 @@ import {
 function PaymentResultContent() {
     const searchParams = useSearchParams();
 
-    const status = searchParams.get("status");
+    const status = searchParams.get("status")?.toLowerCase();
     const transactionId = searchParams.get("transactionId");
 
     const resultConfig = {
@@ -26,27 +27,59 @@ function PaymentResultContent() {
             color: "text-green-600",
             bg: "bg-green-100",
         },
+
+        paid: {
+            title: "Payment Already Completed!",
+            description:
+                "This transaction has already been successfully verified. No additional payment is required.",
+            icon: CheckCircle2,
+            color: "text-green-600",
+            bg: "bg-green-100",
+        },
+
         failed: {
             title: "Payment Failed!",
             description:
-                "Unfortunately, your payment could not be completed. Please check your payment details and try again.",
+                "Unfortunately, your payment could not be completed. Your request has not been marked as paid. You can retry from your request details page.",
             icon: XCircle,
             color: "text-red-600",
             bg: "bg-red-100",
         },
+
         cancelled: {
             title: "Payment Cancelled",
             description:
-                "You cancelled the payment process. No successful payment was recorded.",
+                "You cancelled the payment process. No successful payment was recorded. You can return to your request and try again.",
             icon: Clock3,
             color: "text-amber-600",
             bg: "bg-amber-100",
         },
+
+        pending: {
+            title: "Payment Processing",
+            description:
+                "Your payment is still being processed. Please wait for confirmation. Avoid making another payment while this transaction is pending.",
+            icon: Clock3,
+            color: "text-blue-600",
+            bg: "bg-blue-100",
+        },
+
+        unknown: {
+            title: "Payment Status Unavailable",
+            description:
+                "We could not determine the final payment status. Please check your payment history before attempting another payment.",
+            icon: AlertCircle,
+            color: "text-gray-600",
+            bg: "bg-gray-100",
+        },
     };
 
     const result =
-        resultConfig[status as keyof typeof resultConfig] ||
-        resultConfig.failed;
+        resultConfig[
+        status && status in resultConfig
+            ? (status as keyof typeof resultConfig)
+            : "unknown"
+        ];
 
     const StatusIcon = result.icon;
 
@@ -98,6 +131,13 @@ function PaymentResultContent() {
                     >
                         View Payment History
                         <ArrowRight size={18} />
+                    </Link>
+
+                    <Link
+                        href="/dashboard/requests"
+                        className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                    >
+                        My Collection Requests
                     </Link>
 
                     <Link
