@@ -1,6 +1,8 @@
 import { authClient } from "./auth-client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+// Requests use same-origin paths (e.g. "/api/waste-requests"). The
+// /api/* rewrite in next.config.ts proxies them to the backend, so
+// no cross-origin fetch (and no NEXT_PUBLIC_API_URL) is needed here.
 
 export async function apiRequest<T>(
     endpoint: string,
@@ -22,7 +24,7 @@ export async function apiRequest<T>(
         headers.set("Content-Type", "application/json");
     }
 
-    const response = await fetch(`${API_URL}${endpoint}`, {
+    const response = await fetch(endpoint, {
         ...options,
         credentials: "include",
         headers,

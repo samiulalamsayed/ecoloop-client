@@ -18,9 +18,7 @@ export default function CategoriesSection() {
     useEffect(() => {
         const fetchCategories = async () => {
             try {
-                const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_API_URL}/api/categories`
-                );
+                const response = await fetch("/api/waste-categories");
 
                 if (!response.ok) {
                     throw new Error("Failed to fetch categories");

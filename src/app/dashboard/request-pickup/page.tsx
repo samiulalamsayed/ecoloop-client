@@ -104,8 +104,6 @@ const initialFormData: FormData = {
     additionalInstructions: "",
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
 export default function RequestPickupPage() {
     // Authentication session
     const { data: session, isPending: sessionPending } =
@@ -148,10 +146,10 @@ export default function RequestPickupPage() {
         async function loadFormData() {
             try {
                 const [categoryResponse, areaResponse] = await Promise.all([
-                    fetch(`${API_URL}/api/waste-categories`, {
+                    fetch("/api/waste-categories", {
                         cache: "no-store",
                     }),
-                    fetch(`${API_URL}/api/service-areas`, {
+                    fetch("/api/service-areas", {
                         cache: "no-store",
                     }),
                 ]);

@@ -56,7 +56,7 @@ export default function AdminDashboardPage() {
         const fetchDashboardStats = async () => {
             try {
                 const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/dashboard-stats`,
+                    "/api/admin/dashboard-stats",
                     {
                         credentials: "include",
                     }
@@ -79,7 +79,7 @@ export default function AdminDashboardPage() {
         const fetchDashboardAnalytics = async () => {
             try {
                 const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/dashboard-analytics`,
+                    "/api/admin/dashboard-analytics",
                     {
                         credentials: "include",
                     }

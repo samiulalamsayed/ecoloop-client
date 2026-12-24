@@ -40,7 +40,7 @@ export default function HeroSection() {
 
                     <div className="mt-9 flex flex-col gap-4 sm:flex-row">
                         <Link
-                            href="/login"
+                            href="/dashboard/request-pickup"
                             className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-green-600/20 transition-all hover:-translate-y-1 hover:bg-green-700"
                         >
                             Request Waste Pickup

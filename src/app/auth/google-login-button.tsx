@@ -13,7 +13,9 @@ export default function GoogleLoginButton() {
         try {
             const { error } = await authClient.signIn.social({
                 provider: "google",
-                callbackURL: "http://localhost:3000/auth/callback",
+                // Current origin, not a hardcoded localhost URL, so the
+                // OAuth redirect lands back on this deployment.
+                callbackURL: `${window.location.origin}/auth/callback`,
             });
 
             if (error) {

@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+// Server-side only: this fetch runs on the server, so it can call the
+// backend directly — no browser/CORS/SameSite restrictions apply. The
+// browser's session cookie reaches this proxy because auth requests go
+// to this origin (see the /api/* rewrite in next.config.ts), so the
+// cookie forwarded below is the first-party client-domain cookie.
+const API_URL = (
+    process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL
+)?.replace(/\/+$/, "");
 
 function getDashboardPath(role?: string) {
     switch (role) {
