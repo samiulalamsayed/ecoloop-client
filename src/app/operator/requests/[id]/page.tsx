@@ -359,14 +359,20 @@ export default function OperatorRequestDetailsPage() {
                     Customer Information
                 </h2>
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     <InfoField
                         label="Customer Name"
                         value={customer?.name || "Not available"}
                     />
+
                     <InfoField
                         label="Email Address"
                         value={customer?.email || "Not available"}
+                    />
+
+                    <InfoField
+                        label="Phone Number"
+                        value={customer?.phoneNumber || "Not available"}
                     />
                 </div>
             </section>
