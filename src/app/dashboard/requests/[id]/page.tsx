@@ -17,6 +17,8 @@ import {
     CheckCircle2,
     CreditCard,
     Loader2,
+    Mail,
+    Phone,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -584,39 +586,96 @@ export default function RequestDetailsPage() {
                         </section>
 
                         {/* Operator Information */}
-                        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
-                            <div className="mb-5 flex items-center gap-3">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
-                                    <UserRound size={20} />
+                        <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                            <div className="flex items-center gap-3 border-b border-gray-100 p-5 sm:p-6">
+                                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                                    <UserRound size={21} />
                                 </div>
 
-                                <h2 className="font-bold text-gray-900">
-                                    Operator Information
-                                </h2>
+                                <div>
+                                    <h2 className="font-bold text-gray-900">
+                                        Operator Information
+                                    </h2>
+                                    <p className="mt-0.5 text-xs text-gray-500">
+                                        Your assigned collection operator
+                                    </p>
+                                </div>
                             </div>
 
                             {operator ? (
-                                <div className="space-y-2">
-                                    <p className="text-sm font-semibold text-gray-800">
-                                        {operator.name || "Operator"}
-                                    </p>
+                                <div className="space-y-4 p-5 sm:p-6">
+                                    {/* Operator Name */}
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-500">
+                                            <UserRound size={18} />
+                                        </div>
 
-                                    {operator.email && (
-                                        <p className="text-sm text-gray-500">
-                                            {operator.email}
-                                        </p>
-                                    )}
+                                        <div className="min-w-0">
+                                            <p className="text-xs text-gray-500">
+                                                Full Name
+                                            </p>
+                                            <p className="mt-1 truncate text-sm font-semibold text-gray-800">
+                                                {operator.name || "Not available"}
+                                            </p>
+                                        </div>
+                                    </div>
 
-                                    {operator.phoneNumber && (
-                                        <p className="text-sm text-gray-500">
-                                            {operator.phoneNumber}
-                                        </p>
-                                    )}
+                                    {/* Operator Email */}
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-500">
+                                            <Mail size={18} />
+                                        </div>
+
+                                        <div className="min-w-0">
+                                            <p className="text-xs text-gray-500">
+                                                Email Address
+                                            </p>
+                                            <p className="mt-1 break-all text-sm font-medium text-gray-800">
+                                                {operator.email || "Not available"}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Operator Phone */}
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-500">
+                                            <Phone size={18} />
+                                        </div>
+
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-xs text-gray-500">
+                                                Phone Number
+                                            </p>
+                                            <p className="mt-1 text-sm font-semibold text-gray-800">
+                                                {operator.phoneNumber || "Not available"}
+                                            </p>
+                                        </div>
+
+                                        {operator.phoneNumber && (
+                                            <a
+                                                href={`tel:${operator.phoneNumber}`}
+                                                className="shrink-0 rounded-lg bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 transition hover:bg-green-100"
+                                            >
+                                                Call
+                                            </a>
+                                        )}
+                                    </div>
                                 </div>
                             ) : (
-                                <p className="text-sm text-gray-500">
-                                    Operator information is not available yet.
-                                </p>
+                                <div className="p-6 text-center">
+                                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-50 text-gray-400">
+                                        <UserRound size={22} />
+                                    </div>
+
+                                    <p className="mt-3 text-sm font-semibold text-gray-700">
+                                        No Operator Assigned Yet
+                                    </p>
+
+                                    <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-gray-500">
+                                        Your collection operator's contact information will
+                                        appear here once an operator has been assigned.
+                                    </p>
+                                </div>
                             )}
                         </section>
 

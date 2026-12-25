@@ -19,6 +19,7 @@ import {
     Image as ImageIcon,
     FileText,
     Trash2,
+    ExternalLink,
 } from "lucide-react";
 
 interface Customer {
@@ -69,6 +70,7 @@ interface WasteRequest {
     additionalInstructions?: string;
     status: string;
     paymentStatus: string;
+    paymentId: string | null; // এখানে যোগ করুন
     estimatedFee: number;
     finalFee?: number;
     rejectionReason?: string;
@@ -761,6 +763,25 @@ export default function AdminRequestDetailsPage() {
                             label="Payment Status"
                             value={request.paymentStatus}
                         />
+                    </div>
+
+                    <div className="mt-6 border-t border-slate-100 pt-5">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (!request.paymentId) {
+                                    toast.error("No payment record found for this request.");
+                                    return;
+                                }
+
+                                router.push(`/admin/payments/${request.paymentId}`);
+                            }}
+                            disabled={!request.paymentId}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto"
+                        >
+                            <ExternalLink size={17} />
+                            View Payment Details
+                        </button>
                     </div>
                 </section>
 

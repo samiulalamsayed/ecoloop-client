@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
     CreditCard,
@@ -28,11 +28,21 @@ interface Payment {
     createdAt: string;
 }
 
+interface PaymentPagination {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+}
+
 interface PaymentResponse {
     success: boolean;
     message: string;
     data: Payment[];
+    pagination: PaymentPagination;
 }
+
+const PAGE_SIZE = 10;
 
 const statusStyles = {
     PENDING: "bg-amber-100 text-amber-700",
@@ -42,17 +52,22 @@ const statusStyles = {
 
 export default function PaymentsPage() {
     const [payments, setPayments] = useState<Payment[]>([]);
+    const [pagination, setPagination] =
+        useState<PaymentPagination | null>(null);
+
+    const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
 
-    const fetchPayments = async () => {
+    const fetchPayments = useCallback(async () => {
         try {
             setLoading(true);
 
             const response = await apiRequest<PaymentResponse>(
-                "/api/payments"
+                `/api/payments?page=${page}&limit=${PAGE_SIZE}`
             );
 
             setPayments(response.data);
+            setPagination(response.pagination);
         } catch (error) {
             toast.error(
                 error instanceof Error
@@ -62,11 +77,11 @@ export default function PaymentsPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [page]);
 
     useEffect(() => {
         fetchPayments();
-    }, []);
+    }, [fetchPayments]);
 
     const formatDate = (date?: string) => {
         if (!date) return "—";
@@ -81,6 +96,18 @@ export default function PaymentsPage() {
     const totalPaid = payments
         .filter((payment) => payment.status === "PAID")
         .reduce((total, payment) => total + payment.amount, 0);
+
+    const startItem =
+        pagination && pagination.total > 0
+            ? (pagination.page - 1) * pagination.limit + 1
+            : 0;
+
+    const endItem = pagination
+        ? Math.min(
+            pagination.page * pagination.limit,
+            pagination.total
+        )
+        : 0;
 
     return (
         <main className="min-h-screen bg-[#f5faf5] px-4 py-8 sm:px-6 lg:px-8">
@@ -107,7 +134,10 @@ export default function PaymentsPage() {
                         disabled={loading}
                         className="flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
                     >
-                        <RefreshCw size={16} />
+                        <RefreshCw
+                            size={16}
+                            className={loading ? "animate-spin" : ""}
+                        />
                         Refresh
                     </button>
                 </div>
@@ -124,8 +154,9 @@ export default function PaymentsPage() {
                                 <p className="text-sm text-gray-500">
                                     Total Transactions
                                 </p>
+
                                 <h2 className="text-2xl font-bold text-gray-900">
-                                    {payments.length}
+                                    {pagination?.total ?? 0}
                                 </h2>
                             </div>
                         </div>
@@ -139,8 +170,9 @@ export default function PaymentsPage() {
 
                             <div>
                                 <p className="text-sm text-gray-500">
-                                    Total Amount Paid
+                                    Paid Amount (Current Page)
                                 </p>
+
                                 <h2 className="text-2xl font-bold text-gray-900">
                                     ৳{totalPaid.toLocaleString("en-BD")}
                                 </h2>
@@ -155,6 +187,7 @@ export default function PaymentsPage() {
                         <h2 className="text-lg font-semibold text-gray-900">
                             Transactions
                         </h2>
+
                         <p className="mt-1 text-sm text-gray-500">
                             Your complete payment records.
                         </p>
@@ -283,6 +316,7 @@ export default function PaymentsPage() {
                                                 <p className="text-xs text-gray-500">
                                                     Request Number
                                                 </p>
+
                                                 <p className="mt-1 font-semibold text-gray-900">
                                                     {payment.wasteRequest?.requestNumber || "—"}
                                                 </p>
@@ -299,6 +333,7 @@ export default function PaymentsPage() {
                                             <p className="text-xs text-gray-500">
                                                 Transaction ID
                                             </p>
+
                                             <p className="mt-1 break-all text-sm text-gray-700">
                                                 {payment.transactionId}
                                             </p>
@@ -309,6 +344,7 @@ export default function PaymentsPage() {
                                                 <p className="text-xs text-gray-500">
                                                     Amount
                                                 </p>
+
                                                 <p className="mt-1 font-semibold text-gray-900">
                                                     ৳{payment.amount.toLocaleString("en-BD")}
                                                 </p>
@@ -318,6 +354,7 @@ export default function PaymentsPage() {
                                                 <p className="text-xs text-gray-500">
                                                     Method
                                                 </p>
+
                                                 <p className="mt-1 text-sm text-gray-700">
                                                     {payment.gateway}
                                                 </p>
@@ -327,6 +364,7 @@ export default function PaymentsPage() {
                                                 <p className="text-xs text-gray-500">
                                                     Date
                                                 </p>
+
                                                 <p className="mt-1 text-sm text-gray-700">
                                                     {formatDate(
                                                         payment.paidAt || payment.createdAt
@@ -345,6 +383,71 @@ export default function PaymentsPage() {
                                     </div>
                                 ))}
                             </div>
+
+                            {/* Pagination */}
+                            {pagination && pagination.totalPages > 0 && (
+                                <div className="flex flex-col gap-4 border-t border-gray-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <p className="text-sm text-gray-500">
+                                        Showing {startItem} to {endItem} of{" "}
+                                        {pagination.total} payments
+                                    </p>
+
+                                    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+                                        <button
+                                            onClick={() =>
+                                                setPage((prev) =>
+                                                    Math.max(1, prev - 1)
+                                                )
+                                            }
+                                            disabled={page <= 1 || loading}
+                                            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                        >
+                                            Previous
+                                        </button>
+
+                                        <div className="flex flex-wrap items-center justify-center gap-1">
+                                            {Array.from(
+                                                {
+                                                    length: pagination.totalPages,
+                                                },
+                                                (_, index) => index + 1
+                                            ).map((pageNumber) => (
+                                                <button
+                                                    key={pageNumber}
+                                                    onClick={() =>
+                                                        setPage(pageNumber)
+                                                    }
+                                                    disabled={loading}
+                                                    className={`h-9 min-w-9 rounded-lg px-3 text-sm font-medium transition disabled:cursor-not-allowed ${page === pageNumber
+                                                            ? "bg-green-600 text-white"
+                                                            : "text-gray-600 hover:bg-gray-100"
+                                                        }`}
+                                                >
+                                                    {pageNumber}
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <button
+                                            onClick={() =>
+                                                setPage((prev) =>
+                                                    Math.min(
+                                                        pagination.totalPages,
+                                                        prev + 1
+                                                    )
+                                                )
+                                            }
+                                            disabled={
+                                                page >= pagination.totalPages ||
+                                                loading
+                                            }
+                                            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                        >
+                                            Next
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </>
                     )}
                 </div>

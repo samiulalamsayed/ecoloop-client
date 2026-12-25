@@ -10,10 +10,11 @@ import {
     CreditCard,
     FileText,
     Loader2,
+    Download,
     XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, apiDownload } from "@/lib/api";
 
 interface Payment {
     _id: string;
@@ -66,6 +67,7 @@ export default function PaymentDetailsPage() {
 
     const [payment, setPayment] = useState<Payment | null>(null);
     const [loading, setLoading] = useState(true);
+    const [downloading, setDownloading] = useState(false);
 
     useEffect(() => {
         const fetchPaymentDetails = async () => {
@@ -92,6 +94,44 @@ export default function PaymentDetailsPage() {
             fetchPaymentDetails();
         }
     }, [id]);
+
+    // Download PDF receipt
+    const handleDownloadReceipt = async () => {
+        if (!payment || payment.status !== "PAID") {
+            toast.error("Receipt is only available for successful payments.");
+            return;
+        }
+
+        try {
+            setDownloading(true);
+
+            const blob = await apiDownload(
+                `/api/payments/${payment._id}/receipt`
+            );
+
+            const downloadUrl = window.URL.createObjectURL(blob);
+
+            const link = document.createElement("a");
+            link.href = downloadUrl;
+            link.download = `EcoLoop-Receipt-${payment.transactionId}.pdf`;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.URL.revokeObjectURL(downloadUrl);
+
+            toast.success("Receipt downloaded successfully!");
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to download receipt!"
+            );
+        } finally {
+            setDownloading(false);
+        }
+    };
 
     const formatDate = (date?: string) => {
         if (!date) return "—";
@@ -191,6 +231,30 @@ export default function PaymentDetailsPage() {
                         <p className="mt-1 text-xs text-gray-500">
                             {payment.currency}
                         </p>
+
+                        {/* Download Receipt - PAID only */}
+                        {payment.status === "PAID" && (
+                            <button
+                                onClick={handleDownloadReceipt}
+                                disabled={downloading}
+                                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                            >
+                                {downloading ? (
+                                    <>
+                                        <Loader2
+                                            size={18}
+                                            className="animate-spin"
+                                        />
+                                        Downloading Receipt...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Download size={18} />
+                                        Download Receipt (PDF)
+                                    </>
+                                )}
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -287,6 +351,7 @@ export default function PaymentDetailsPage() {
                         </div>
                     </div>
                 </div>
+
             </div>
         </main>
     );
