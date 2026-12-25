@@ -15,6 +15,8 @@ import {
     CheckCheck,
     LoaderCircle,
     Clock,
+    ArrowRight,
+    Inbox,
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
@@ -94,10 +96,13 @@ export default function Navbar() {
     const [unreadCount, setUnreadCount] = useState(0);
     const [notificationLoading, setNotificationLoading] = useState(false);
     const [markingAll, setMarkingAll] = useState(false);
+    const [processingNotificationId, setProcessingNotificationId] =
+        useState<string | null>(null);
 
     const router = useRouter();
 
-    const notificationRef = useRef<HTMLDivElement>(null);
+    const desktopNotificationRef = useRef<HTMLDivElement>(null);
+    const mobileNotificationRef = useRef<HTMLDivElement>(null);
     const profileRef = useRef<HTMLDivElement>(null);
 
     const { data: session, isPending } = authClient.useSession();
@@ -174,10 +179,13 @@ export default function Navbar() {
         const handleClickOutside = (event: MouseEvent) => {
             const target = event.target as Node;
 
-            if (
-                notificationRef.current &&
-                !notificationRef.current.contains(target)
-            ) {
+            const clickedInsideDesktop =
+                desktopNotificationRef.current?.contains(target);
+
+            const clickedInsideMobile =
+                mobileNotificationRef.current?.contains(target);
+
+            if (!clickedInsideDesktop && !clickedInsideMobile) {
                 setIsNotificationOpen(false);
             }
 
@@ -199,11 +207,15 @@ export default function Navbar() {
         };
     }, []);
 
-    // Mark Single Notification as Read
+    // Mark Single Notification as Read and Navigate
     const handleNotificationClick = async (
         notification: Notification
     ) => {
+        if (processingNotificationId) return;
+
         try {
+            setProcessingNotificationId(notification._id);
+
             if (!notification.isRead) {
                 await apiRequest<ApiResponse>(
                     `/api/notifications/${notification._id}/read`,
@@ -226,6 +238,7 @@ export default function Navbar() {
             }
 
             setIsNotificationOpen(false);
+            setIsMenuOpen(false);
 
             if (notification.link) {
                 router.push(notification.link);
@@ -235,6 +248,8 @@ export default function Navbar() {
                 "Failed to update notification:",
                 error
             );
+        } finally {
+            setProcessingNotificationId(null);
         }
     };
 
@@ -291,17 +306,28 @@ export default function Navbar() {
     };
 
     // Notification Dropdown
-    const NotificationDropdown = () => (
-        <div className="absolute right-0 top-full z-50 mt-3 w-[calc(100vw-2rem)] max-w-[380px] overflow-hidden rounded-2xl border border-green-100 bg-white shadow-xl">
+    const renderNotificationDropdown = () => (
+        <div className="absolute right-0 top-full z-50 mt-3 w-[calc(100vw-2rem)] max-w-[390px] overflow-hidden rounded-2xl border border-green-100 bg-white shadow-2xl">
 
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-4">
+            <div className="flex items-center justify-between border-b border-gray-100 bg-white px-4 py-4">
                 <div>
-                    <h3 className="text-sm font-bold text-gray-900">
-                        Notifications
-                    </h3>
+                    <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-bold text-gray-900">
+                            Notifications
+                        </h3>
 
-                    <p className="mt-0.5 text-xs text-gray-500">
+                        {unreadCount > 0 && (
+                            <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
+                                {unreadCount > 99
+                                    ? "99+"
+                                    : unreadCount}{" "}
+                                NEW
+                            </span>
+                        )}
+                    </div>
+
+                    <p className="mt-1 text-xs text-gray-500">
                         {unreadCount > 0
                             ? `${unreadCount} unread notifications`
                             : "You're all caught up!"}
@@ -313,7 +339,7 @@ export default function Navbar() {
                         type="button"
                         onClick={handleMarkAllAsRead}
                         disabled={markingAll}
-                        className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-green-700 transition-colors hover:bg-green-50 disabled:opacity-50"
+                        className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-green-700 transition-colors hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {markingAll ? (
                             <LoaderCircle
@@ -330,12 +356,12 @@ export default function Navbar() {
             </div>
 
             {/* Notification List */}
-            <div className="max-h-[420px] overflow-y-auto">
+            <div className="max-h-[430px] overflow-y-auto">
 
                 {notificationLoading ? (
-                    <div className="flex flex-col items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center py-14">
                         <LoaderCircle
-                            size={25}
+                            size={26}
                             className="animate-spin text-green-600"
                         />
 
@@ -344,9 +370,9 @@ export default function Navbar() {
                         </p>
                     </div>
                 ) : notifications.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
-                        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-600">
-                            <Bell size={24} />
+                    <div className="flex flex-col items-center justify-center px-5 py-14 text-center">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-600">
+                            <Inbox size={27} />
                         </div>
 
                         <h4 className="mt-4 text-sm font-semibold text-gray-800">
@@ -359,20 +385,21 @@ export default function Navbar() {
                     </div>
                 ) : (
                     notifications.map((notification) => (
-                        <button
+                        <div
                             key={notification._id}
-                            type="button"
-                            onClick={() =>
-                                handleNotificationClick(notification)
-                            }
-                            className={`flex w-full gap-3 border-b border-gray-50 px-4 py-4 text-left transition-colors hover:bg-green-50/70 ${!notification.isRead
-                                    ? "bg-green-50/50"
+                            className={`flex gap-3 border-b border-gray-100 px-4 py-4 transition-colors ${!notification.isRead
+                                    ? "bg-green-50/60"
                                     : "bg-white"
                                 }`}
                         >
-                            {/* Status Indicator */}
+                            {/* Notification Icon */}
                             <div className="relative mt-0.5 shrink-0">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 text-green-700">
+                                <div
+                                    className={`flex h-10 w-10 items-center justify-center rounded-full ${notification.isRead
+                                            ? "bg-gray-100 text-gray-500"
+                                            : "bg-green-100 text-green-700"
+                                        }`}
+                                >
                                     <Bell size={17} />
                                 </div>
 
@@ -381,49 +408,83 @@ export default function Navbar() {
                                 )}
                             </div>
 
-                            {/* Content */}
+                            {/* Notification Content */}
                             <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-2">
-                                    <h4
-                                        className={`text-sm ${notification.isRead
-                                                ? "font-medium text-gray-700"
-                                                : "font-bold text-gray-900"
-                                            }`}
-                                    >
-                                        {notification.title}
-                                    </h4>
-                                </div>
+                                <h4
+                                    className={`text-sm leading-5 ${notification.isRead
+                                            ? "font-medium text-gray-700"
+                                            : "font-bold text-gray-900"
+                                        }`}
+                                >
+                                    {notification.title}
+                                </h4>
 
-                                <p className="mt-1 line-clamp-2 text-xs leading-5 text-gray-500">
+                                <p className="mt-1 line-clamp-3 text-xs leading-5 text-gray-500">
                                     {notification.message}
                                 </p>
 
+                                {/* Time */}
                                 <div className="mt-2 flex items-center gap-1 text-[11px] text-gray-400">
                                     <Clock size={12} />
 
-                                    {formatNotificationDate(
-                                        notification.createdAt
+                                    <span>
+                                        {formatNotificationDate(
+                                            notification.createdAt
+                                        )}
+                                    </span>
+
+                                    {!notification.isRead && (
+                                        <span className="ml-1 font-semibold text-green-700">
+                                            • Unread
+                                        </span>
                                     )}
                                 </div>
+
+                                {/* View Details Button */}
+                                {notification.link && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleNotificationClick(
+                                                notification
+                                            )
+                                        }
+                                        disabled={
+                                            processingNotificationId !==
+                                            null ||
+                                            markingAll
+                                        }
+                                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700 transition-all hover:bg-green-100 hover:text-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {processingNotificationId ===
+                                            notification._id ? (
+                                            <>
+                                                <LoaderCircle
+                                                    size={13}
+                                                    className="animate-spin"
+                                                />
+                                                Opening...
+                                            </>
+                                        ) : (
+                                            <>
+                                                View Details
+                                                <ArrowRight size={14} />
+                                            </>
+                                        )}
+                                    </button>
+                                )}
                             </div>
-                        </button>
+                        </div>
                     ))
                 )}
             </div>
 
             {/* Footer */}
             {notifications.length > 0 && (
-                <div className="border-t border-gray-100 px-4 py-3 text-center">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setIsNotificationOpen(false);
-                            router.push(dashboardPath);
-                        }}
-                        className="text-xs font-semibold text-green-700 transition-colors hover:text-green-800"
-                    >
-                        Go to Dashboard
-                    </button>
+                <div className="border-t border-gray-100 bg-gray-50/70 px-4 py-3 text-center">
+                    <p className="text-[11px] text-gray-400">
+                        Showing your latest notifications
+                    </p>
                 </div>
             )}
         </div>
@@ -484,7 +545,7 @@ export default function Navbar() {
 
                             {/* Notifications */}
                             <div
-                                ref={notificationRef}
+                                ref={desktopNotificationRef}
                                 className="relative"
                             >
                                 <button
@@ -499,12 +560,23 @@ export default function Navbar() {
                                             fetchNotifications(true);
                                         }
                                     }}
-                                    aria-label="Notifications"
+                                    aria-label={`Notifications${unreadCount > 0
+                                            ? `, ${unreadCount} unread`
+                                            : ""
+                                        }`}
                                     aria-expanded={isNotificationOpen}
                                     className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-green-100 text-gray-600 transition-colors hover:bg-green-50 hover:text-green-700"
                                 >
-                                    <Bell size={19} />
+                                    <Bell
+                                        size={19}
+                                        className={
+                                            unreadCount > 0
+                                                ? "text-green-700"
+                                                : ""
+                                        }
+                                    />
 
+                                    {/* Unread Count Badge */}
                                     {unreadCount > 0 && (
                                         <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[9px] font-bold text-white">
                                             {unreadCount > 99
@@ -512,11 +584,15 @@ export default function Navbar() {
                                                 : unreadCount}
                                         </span>
                                     )}
+
+                                    {/* New Notification Indicator */}
+                                    {unreadCount > 0 && (
+                                        <span className="absolute right-0.5 top-0.5 h-2 w-2 animate-pulse rounded-full bg-red-400" />
+                                    )}
                                 </button>
 
-                                {isNotificationOpen && (
-                                    <NotificationDropdown />
-                                )}
+                                {isNotificationOpen &&
+                                    renderNotificationDropdown()}
                             </div>
 
                             {/* Profile Dropdown */}
@@ -614,7 +690,9 @@ export default function Navbar() {
                     type="button"
                     onClick={() => setIsMenuOpen(!isMenuOpen)}
                     className="flex h-10 w-10 items-center justify-center rounded-xl text-gray-700 transition-colors hover:bg-green-50 hover:text-green-700 md:hidden"
-                    aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+                    aria-label={
+                        isMenuOpen ? "Close menu" : "Open menu"
+                    }
                     aria-expanded={isMenuOpen}
                 >
                     {isMenuOpen ? (
@@ -657,7 +735,7 @@ export default function Navbar() {
 
                                     {/* Mobile Notifications */}
                                     <div
-                                        ref={notificationRef}
+                                        ref={mobileNotificationRef}
                                         className="relative"
                                     >
                                         <button
@@ -673,9 +751,20 @@ export default function Navbar() {
                                                     fetchNotifications(true);
                                                 }
                                             }}
+                                            aria-expanded={
+                                                isNotificationOpen
+                                            }
                                             className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-green-50"
                                         >
-                                            <Bell size={18} />
+                                            <Bell
+                                                size={18}
+                                                className={
+                                                    unreadCount > 0
+                                                        ? "text-green-700"
+                                                        : ""
+                                                }
+                                            />
+
                                             Notifications
 
                                             {unreadCount > 0 && (
@@ -689,7 +778,7 @@ export default function Navbar() {
 
                                         {isNotificationOpen && (
                                             <div className="relative mt-2">
-                                                <NotificationDropdown />
+                                                {renderNotificationDropdown()}
                                             </div>
                                         )}
                                     </div>
@@ -697,7 +786,9 @@ export default function Navbar() {
                                     {/* Dashboard */}
                                     <Link
                                         href={dashboardPath}
-                                        onClick={() => setIsMenuOpen(false)}
+                                        onClick={() =>
+                                            setIsMenuOpen(false)
+                                        }
                                         className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-green-700 transition-colors hover:bg-green-50"
                                     >
                                         <LayoutDashboard size={18} />
@@ -707,7 +798,9 @@ export default function Navbar() {
                                     {/* My Profile */}
                                     <Link
                                         href={profilePath}
-                                        onClick={() => setIsMenuOpen(false)}
+                                        onClick={() =>
+                                            setIsMenuOpen(false)
+                                        }
                                         className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-700 hover:bg-green-50"
                                     >
                                         <UserRound size={18} />
@@ -732,7 +825,9 @@ export default function Navbar() {
                                 <div className="grid grid-cols-2 gap-3">
                                     <Link
                                         href="/sign-in"
-                                        onClick={() => setIsMenuOpen(false)}
+                                        onClick={() =>
+                                            setIsMenuOpen(false)
+                                        }
                                         className="rounded-lg border border-green-200 px-4 py-3 text-center text-sm font-semibold text-green-800 hover:bg-green-50"
                                     >
                                         Sign In
@@ -740,7 +835,9 @@ export default function Navbar() {
 
                                     <Link
                                         href="/sign-up"
-                                        onClick={() => setIsMenuOpen(false)}
+                                        onClick={() =>
+                                            setIsMenuOpen(false)
+                                        }
                                         className="rounded-lg bg-green-600 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-green-700"
                                     >
                                         Sign Up
