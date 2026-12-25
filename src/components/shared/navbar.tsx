@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
     Menu,
@@ -11,9 +11,14 @@ import {
     LayoutDashboard,
     UserRound,
     LogOut,
+    Bell,
+    CheckCheck,
+    LoaderCircle,
+    Clock,
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { apiRequest } from "@/lib/api";
 
 const navLinks = [
     { name: "Home", href: "/" },
@@ -22,12 +27,78 @@ const navLinks = [
     { name: "Categories", href: "/waste-categories" },
 ];
 
+interface Notification {
+    _id: string;
+    title: string;
+    message: string;
+    type:
+    | "REQUEST"
+    | "APPROVAL"
+    | "REJECTION"
+    | "SCHEDULE"
+    | "COLLECTION"
+    | "PAYMENT"
+    | "RECYCLING";
+    link?: string;
+    isRead: boolean;
+    createdAt: string;
+}
+
+interface NotificationResponse {
+    success: boolean;
+    message: string;
+    data: {
+        notifications: Notification[];
+        unreadCount: number;
+    };
+}
+
+interface ApiResponse {
+    success: boolean;
+    message: string;
+}
+
+function formatNotificationDate(date: string) {
+    const notificationDate = new Date(date);
+
+    if (Number.isNaN(notificationDate.getTime())) {
+        return "";
+    }
+
+    const now = new Date();
+    const diff = now.getTime() - notificationDate.getTime();
+
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return `${minutes}m ago`;
+    if (hours < 24) return `${hours}h ago`;
+    if (days < 7) return `${days}d ago`;
+
+    return notificationDate.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+}
+
 export default function Navbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [isNotificationOpen, setIsNotificationOpen] = useState(false);
     const [isSigningOut, setIsSigningOut] = useState(false);
 
+    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [notificationLoading, setNotificationLoading] = useState(false);
+    const [markingAll, setMarkingAll] = useState(false);
+
     const router = useRouter();
+
+    const notificationRef = useRef<HTMLDivElement>(null);
+    const profileRef = useRef<HTMLDivElement>(null);
 
     const { data: session, isPending } = authClient.useSession();
 
@@ -56,6 +127,150 @@ export default function Navbar() {
                 ? "/operator/profile"
                 : "/dashboard/profile";
 
+    // Fetch Notifications
+    const fetchNotifications = async (showLoader = false) => {
+        if (showLoader) {
+            setNotificationLoading(true);
+        }
+
+        try {
+            const response =
+                await apiRequest<NotificationResponse>(
+                    "/api/notifications"
+                );
+
+            if (response.success) {
+                setNotifications(response.data.notifications);
+                setUnreadCount(response.data.unreadCount);
+            }
+        } catch (error) {
+            console.error("Failed to load notifications:", error);
+        } finally {
+            if (showLoader) {
+                setNotificationLoading(false);
+            }
+        }
+    };
+
+    // Load notifications and periodically refresh
+    useEffect(() => {
+        if (!session) {
+            setNotifications([]);
+            setUnreadCount(0);
+            return;
+        }
+
+        fetchNotifications(true);
+
+        const interval = setInterval(() => {
+            fetchNotifications();
+        }, 30000);
+
+        return () => clearInterval(interval);
+    }, [session?.user?.id]);
+
+    // Close dropdowns when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as Node;
+
+            if (
+                notificationRef.current &&
+                !notificationRef.current.contains(target)
+            ) {
+                setIsNotificationOpen(false);
+            }
+
+            if (
+                profileRef.current &&
+                !profileRef.current.contains(target)
+            ) {
+                setIsProfileOpen(false);
+            }
+        };
+
+        document.addEventListener("mousedown", handleClickOutside);
+
+        return () => {
+            document.removeEventListener(
+                "mousedown",
+                handleClickOutside
+            );
+        };
+    }, []);
+
+    // Mark Single Notification as Read
+    const handleNotificationClick = async (
+        notification: Notification
+    ) => {
+        try {
+            if (!notification.isRead) {
+                await apiRequest<ApiResponse>(
+                    `/api/notifications/${notification._id}/read`,
+                    {
+                        method: "PATCH",
+                    }
+                );
+
+                setNotifications((previous) =>
+                    previous.map((item) =>
+                        item._id === notification._id
+                            ? { ...item, isRead: true }
+                            : item
+                    )
+                );
+
+                setUnreadCount((previous) =>
+                    Math.max(0, previous - 1)
+                );
+            }
+
+            setIsNotificationOpen(false);
+
+            if (notification.link) {
+                router.push(notification.link);
+            }
+        } catch (error) {
+            console.error(
+                "Failed to update notification:",
+                error
+            );
+        }
+    };
+
+    // Mark All Notifications as Read
+    const handleMarkAllAsRead = async () => {
+        if (unreadCount === 0 || markingAll) return;
+
+        try {
+            setMarkingAll(true);
+
+            await apiRequest<ApiResponse>(
+                "/api/notifications/read-all",
+                {
+                    method: "PATCH",
+                }
+            );
+
+            setNotifications((previous) =>
+                previous.map((item) => ({
+                    ...item,
+                    isRead: true,
+                }))
+            );
+
+            setUnreadCount(0);
+        } catch (error) {
+            console.error(
+                "Failed to mark all notifications as read:",
+                error
+            );
+        } finally {
+            setMarkingAll(false);
+        }
+    };
+
+    // Sign Out
     const handleSignOut = async () => {
         setIsSigningOut(true);
 
@@ -63,6 +278,7 @@ export default function Navbar() {
             await authClient.signOut();
 
             setIsProfileOpen(false);
+            setIsNotificationOpen(false);
             setIsMenuOpen(false);
 
             router.push("/sign-in");
@@ -73,6 +289,145 @@ export default function Navbar() {
             setIsSigningOut(false);
         }
     };
+
+    // Notification Dropdown
+    const NotificationDropdown = () => (
+        <div className="absolute right-0 top-full z-50 mt-3 w-[calc(100vw-2rem)] max-w-[380px] overflow-hidden rounded-2xl border border-green-100 bg-white shadow-xl">
+
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-4">
+                <div>
+                    <h3 className="text-sm font-bold text-gray-900">
+                        Notifications
+                    </h3>
+
+                    <p className="mt-0.5 text-xs text-gray-500">
+                        {unreadCount > 0
+                            ? `${unreadCount} unread notifications`
+                            : "You're all caught up!"}
+                    </p>
+                </div>
+
+                {unreadCount > 0 && (
+                    <button
+                        type="button"
+                        onClick={handleMarkAllAsRead}
+                        disabled={markingAll}
+                        className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-green-700 transition-colors hover:bg-green-50 disabled:opacity-50"
+                    >
+                        {markingAll ? (
+                            <LoaderCircle
+                                size={14}
+                                className="animate-spin"
+                            />
+                        ) : (
+                            <CheckCheck size={15} />
+                        )}
+
+                        Mark all read
+                    </button>
+                )}
+            </div>
+
+            {/* Notification List */}
+            <div className="max-h-[420px] overflow-y-auto">
+
+                {notificationLoading ? (
+                    <div className="flex flex-col items-center justify-center py-12">
+                        <LoaderCircle
+                            size={25}
+                            className="animate-spin text-green-600"
+                        />
+
+                        <p className="mt-3 text-xs text-gray-500">
+                            Loading notifications...
+                        </p>
+                    </div>
+                ) : notifications.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+                        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-600">
+                            <Bell size={24} />
+                        </div>
+
+                        <h4 className="mt-4 text-sm font-semibold text-gray-800">
+                            No notifications yet
+                        </h4>
+
+                        <p className="mt-1 max-w-[230px] text-xs leading-5 text-gray-500">
+                            We'll notify you when there's an update.
+                        </p>
+                    </div>
+                ) : (
+                    notifications.map((notification) => (
+                        <button
+                            key={notification._id}
+                            type="button"
+                            onClick={() =>
+                                handleNotificationClick(notification)
+                            }
+                            className={`flex w-full gap-3 border-b border-gray-50 px-4 py-4 text-left transition-colors hover:bg-green-50/70 ${!notification.isRead
+                                    ? "bg-green-50/50"
+                                    : "bg-white"
+                                }`}
+                        >
+                            {/* Status Indicator */}
+                            <div className="relative mt-0.5 shrink-0">
+                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 text-green-700">
+                                    <Bell size={17} />
+                                </div>
+
+                                {!notification.isRead && (
+                                    <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-green-600" />
+                                )}
+                            </div>
+
+                            {/* Content */}
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                    <h4
+                                        className={`text-sm ${notification.isRead
+                                                ? "font-medium text-gray-700"
+                                                : "font-bold text-gray-900"
+                                            }`}
+                                    >
+                                        {notification.title}
+                                    </h4>
+                                </div>
+
+                                <p className="mt-1 line-clamp-2 text-xs leading-5 text-gray-500">
+                                    {notification.message}
+                                </p>
+
+                                <div className="mt-2 flex items-center gap-1 text-[11px] text-gray-400">
+                                    <Clock size={12} />
+
+                                    {formatNotificationDate(
+                                        notification.createdAt
+                                    )}
+                                </div>
+                            </div>
+                        </button>
+                    ))
+                )}
+            </div>
+
+            {/* Footer */}
+            {notifications.length > 0 && (
+                <div className="border-t border-gray-100 px-4 py-3 text-center">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setIsNotificationOpen(false);
+                            router.push(dashboardPath);
+                        }}
+                        className="text-xs font-semibold text-green-700 transition-colors hover:text-green-800"
+                    >
+                        Go to Dashboard
+                    </button>
+                </div>
+            )}
+        </div>
+    );
 
     return (
         <header className="sticky top-0 z-50 w-full border-b border-green-100/80 bg-white/90 backdrop-blur-xl">
@@ -127,13 +482,54 @@ export default function Navbar() {
                                 Dashboard
                             </Link>
 
-                            {/* Profile Dropdown */}
-                            <div className="relative">
+                            {/* Notifications */}
+                            <div
+                                ref={notificationRef}
+                                className="relative"
+                            >
                                 <button
                                     type="button"
-                                    onClick={() =>
-                                        setIsProfileOpen(!isProfileOpen)
-                                    }
+                                    onClick={() => {
+                                        setIsNotificationOpen(
+                                            !isNotificationOpen
+                                        );
+                                        setIsProfileOpen(false);
+
+                                        if (!isNotificationOpen) {
+                                            fetchNotifications(true);
+                                        }
+                                    }}
+                                    aria-label="Notifications"
+                                    aria-expanded={isNotificationOpen}
+                                    className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-green-100 text-gray-600 transition-colors hover:bg-green-50 hover:text-green-700"
+                                >
+                                    <Bell size={19} />
+
+                                    {unreadCount > 0 && (
+                                        <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[9px] font-bold text-white">
+                                            {unreadCount > 99
+                                                ? "99+"
+                                                : unreadCount}
+                                        </span>
+                                    )}
+                                </button>
+
+                                {isNotificationOpen && (
+                                    <NotificationDropdown />
+                                )}
+                            </div>
+
+                            {/* Profile Dropdown */}
+                            <div
+                                ref={profileRef}
+                                className="relative"
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsProfileOpen(!isProfileOpen);
+                                        setIsNotificationOpen(false);
+                                    }}
                                     className="flex items-center gap-2 rounded-lg border border-green-100 px-3 py-2 transition-colors hover:bg-green-50"
                                 >
                                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 text-green-700">
@@ -146,7 +542,9 @@ export default function Navbar() {
 
                                     <ChevronDown
                                         size={16}
-                                        className={`text-gray-500 transition-transform ${isProfileOpen ? "rotate-180" : ""
+                                        className={`text-gray-500 transition-transform ${isProfileOpen
+                                                ? "rotate-180"
+                                                : ""
                                             }`}
                                     />
                                 </button>
@@ -183,6 +581,7 @@ export default function Navbar() {
                                             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
                                         >
                                             <LogOut size={17} />
+
                                             {isSigningOut
                                                 ? "Signing Out..."
                                                 : "Sign Out"}
@@ -218,7 +617,11 @@ export default function Navbar() {
                     aria-label={isMenuOpen ? "Close menu" : "Open menu"}
                     aria-expanded={isMenuOpen}
                 >
-                    {isMenuOpen ? <X size={23} /> : <Menu size={23} />}
+                    {isMenuOpen ? (
+                        <X size={23} />
+                    ) : (
+                        <Menu size={23} />
+                    )}
                 </button>
             </nav>
 
@@ -252,6 +655,45 @@ export default function Navbar() {
                                         </p>
                                     </div>
 
+                                    {/* Mobile Notifications */}
+                                    <div
+                                        ref={notificationRef}
+                                        className="relative"
+                                    >
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setIsNotificationOpen(
+                                                    !isNotificationOpen
+                                                );
+
+                                                setIsProfileOpen(false);
+
+                                                if (!isNotificationOpen) {
+                                                    fetchNotifications(true);
+                                                }
+                                            }}
+                                            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-green-50"
+                                        >
+                                            <Bell size={18} />
+                                            Notifications
+
+                                            {unreadCount > 0 && (
+                                                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+                                                    {unreadCount > 99
+                                                        ? "99+"
+                                                        : unreadCount}
+                                                </span>
+                                            )}
+                                        </button>
+
+                                        {isNotificationOpen && (
+                                            <div className="relative mt-2">
+                                                <NotificationDropdown />
+                                            </div>
+                                        )}
+                                    </div>
+
                                     {/* Dashboard */}
                                     <Link
                                         href={dashboardPath}
@@ -280,6 +722,7 @@ export default function Navbar() {
                                         className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                                     >
                                         <LogOut size={18} />
+
                                         {isSigningOut
                                             ? "Signing Out..."
                                             : "Sign Out"}
