@@ -52,7 +52,7 @@ const requestStatuses = [
     "CANCELLED",
 ];
 
-const paymentStatuses = ["PENDING", "PAID", "FAILED"];
+const paymentStatuses = ["UNPAID", "PENDING", "PAID", "FAILED"];
 
 export default function AdminRequestsPage() {
     const router = useRouter();

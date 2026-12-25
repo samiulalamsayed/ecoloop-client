@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { authClient } from "@/lib/auth-client";
+import { useEffect, useRef, useState } from "react";
+import { apiRequest } from "@/lib/api";
 import { toast } from "sonner";
 import {
     UserRound,
@@ -10,25 +10,73 @@ import {
     ShieldCheck,
     Save,
     Loader2,
+    Camera,
 } from "lucide-react";
 
+interface OperatorProfile {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+}
+
+interface ProfileResponse {
+    success: boolean;
+    data: {
+        operator: OperatorProfile;
+        image: string;
+    };
+}
+
+interface UpdateResponse {
+    success: boolean;
+    message: string;
+}
+
+interface ImageResponse {
+    success: boolean;
+    message: string;
+    data: {
+        imageUrl: string;
+    };
+}
+
 export default function OperatorProfilePage() {
-    const { data: session, isPending } = authClient.useSession();
+    const [profile, setProfile] = useState<OperatorProfile | null>(null);
 
     const [name, setName] = useState("");
     const [phoneNumber, setPhoneNumber] = useState("");
-    const [initialized, setInitialized] = useState(false);
-    const [saving, setSaving] = useState(false);
+    const [image, setImage] = useState("");
 
-    if (session?.user && !initialized) {
-        setName(session.user.name || "");
-        setPhoneNumber(
-            (session.user as typeof session.user & {
-                phoneNumber?: string;
-            }).phoneNumber || ""
-        );
-        setInitialized(true);
-    }
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [uploading, setUploading] = useState(false);
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        async function loadProfile() {
+            try {
+                const result = await apiRequest<ProfileResponse>(
+                    "/api/operators/me"
+                );
+
+                setProfile(result.data.operator);
+                setName(result.data.operator.fullName);
+                setPhoneNumber(result.data.operator.phoneNumber);
+                setImage(result.data.image);
+            } catch (error) {
+                toast.error(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to load profile."
+                );
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        loadProfile();
+    }, []);
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -38,7 +86,7 @@ export default function OperatorProfilePage() {
             return;
         }
 
-        if (phoneNumber && !/^01[3-9]\d{8}$/.test(phoneNumber)) {
+        if (!/^01[3-9]\d{8}$/.test(phoneNumber.trim())) {
             toast.error("Please enter a valid Bangladeshi phone number.");
             return;
         }
@@ -46,16 +94,28 @@ export default function OperatorProfilePage() {
         setSaving(true);
 
         try {
-            const result = await authClient.updateUser({
-                name: name.trim(),
-                phoneNumber: phoneNumber.trim(),
-            });
+            const result = await apiRequest<UpdateResponse>(
+                "/api/operators/me",
+                {
+                    method: "PATCH",
+                    body: JSON.stringify({
+                        fullName: name.trim(),
+                        phoneNumber: phoneNumber.trim(),
+                    }),
+                }
+            );
 
-            if (result.error) {
-                throw new Error(result.error.message);
-            }
+            setProfile((prev) =>
+                prev
+                    ? {
+                        ...prev,
+                        fullName: name.trim(),
+                        phoneNumber: phoneNumber.trim(),
+                    }
+                    : prev
+            );
 
-            toast.success("Profile updated successfully!");
+            toast.success(result.message);
         } catch (error) {
             toast.error(
                 error instanceof Error
@@ -67,7 +127,55 @@ export default function OperatorProfilePage() {
         }
     }
 
-    if (isPending) {
+    async function handleImageUpload(
+        e: React.ChangeEvent<HTMLInputElement>
+    ) {
+        const file = e.target.files?.[0];
+
+        if (!file) return;
+
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            toast.error("Only JPEG, PNG and WEBP images are allowed!");
+            e.target.value = "";
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("Image size cannot exceed 5 MB!");
+            e.target.value = "";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", file);
+
+        setUploading(true);
+
+        try {
+            const result = await apiRequest<ImageResponse>(
+                "/api/operators/me/image",
+                {
+                    method: "PATCH",
+                    body: formData,
+                }
+            );
+
+            setImage(result.data.imageUrl);
+
+            toast.success(result.message);
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to upload profile picture."
+            );
+        } finally {
+            setUploading(false);
+            e.target.value = "";
+        }
+    }
+
+    if (loading) {
         return (
             <div className="flex min-h-[60vh] items-center justify-center">
                 <Loader2 className="animate-spin text-green-600" size={32} />
@@ -75,9 +183,7 @@ export default function OperatorProfilePage() {
         );
     }
 
-    if (!session?.user) {
-        return null;
-    }
+    if (!profile) return null;
 
     return (
         <div className="mx-auto max-w-4xl space-y-7">
@@ -93,13 +199,48 @@ export default function OperatorProfilePage() {
             <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
                 <div className="bg-gradient-to-r from-green-600 to-emerald-500 px-6 py-8">
                     <div className="flex items-center gap-4">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-white">
-                            <UserRound size={32} />
+                        <div className="relative">
+                            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-white/40 bg-white/20 text-white">
+                                {image ? (
+                                    <img
+                                        src={image}
+                                        alt="Profile"
+                                        className="h-full w-full object-cover"
+                                    />
+                                ) : (
+                                    <UserRound size={32} />
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={uploading}
+                                className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-white text-green-700 shadow-sm disabled:opacity-60"
+                                aria-label="Change profile picture"
+                            >
+                                {uploading ? (
+                                    <Loader2
+                                        size={14}
+                                        className="animate-spin"
+                                    />
+                                ) : (
+                                    <Camera size={14} />
+                                )}
+                            </button>
+
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={handleImageUpload}
+                                className="hidden"
+                            />
                         </div>
 
                         <div>
                             <h2 className="text-xl font-bold text-white">
-                                {session.user.name}
+                                {name || profile.fullName}
                             </h2>
                             <p className="mt-1 text-sm text-green-50">
                                 Operator Account
@@ -141,7 +282,7 @@ export default function OperatorProfilePage() {
                             />
                             <input
                                 type="email"
-                                value={session.user.email}
+                                value={profile.email}
                                 readOnly
                                 className="w-full cursor-not-allowed rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm text-gray-500 outline-none"
                             />
@@ -181,7 +322,10 @@ export default function OperatorProfilePage() {
                         </label>
 
                         <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
-                            <ShieldCheck size={19} className="text-green-600" />
+                            <ShieldCheck
+                                size={19}
+                                className="text-green-600"
+                            />
                             <span className="text-sm font-medium text-gray-700">
                                 Operator
                             </span>
@@ -191,11 +335,14 @@ export default function OperatorProfilePage() {
                     <div className="flex justify-end border-t border-gray-100 pt-5">
                         <button
                             type="submit"
-                            disabled={saving}
+                            disabled={saving || uploading}
                             className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {saving ? (
-                                <Loader2 size={17} className="animate-spin" />
+                                <Loader2
+                                    size={17}
+                                    className="animate-spin"
+                                />
                             ) : (
                                 <Save size={17} />
                             )}
