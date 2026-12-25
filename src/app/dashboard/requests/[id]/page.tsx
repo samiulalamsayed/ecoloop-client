@@ -19,6 +19,7 @@ import {
     Loader2,
     Mail,
     Phone,
+    XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -102,6 +103,7 @@ export default function RequestDetailsPage() {
     const [request, setRequest] = useState<RequestDetails | null>(null);
     const [loading, setLoading] = useState(true);
     const [paymentLoading, setPaymentLoading] = useState(false);
+    const [cancellationLoading, setCancellationLoading] = useState(false);
 
     useEffect(() => {
         async function loadRequestDetails() {
@@ -153,6 +155,54 @@ export default function RequestDetailsPage() {
             loadRequestDetails();
         }
     }, [params.id]);
+
+    const cancellableStatuses = ["REQUESTED", "APPROVED", "SCHEDULED"];
+    const canCancelRequest = request
+        ? cancellableStatuses.includes(request.status)
+        : false;
+
+    const handleCancelRequest = async () => {
+        if (!request || !canCancelRequest || cancellationLoading) return;
+
+        const confirmed = window.confirm(
+            `Are you sure you want to cancel collection request ${request.requestNumber}? This action cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setCancellationLoading(true);
+
+            const response = await apiRequest<{
+                success: boolean;
+                message: string;
+                data: RequestDetails;
+            }>(`/api/waste-requests/${params.id}/cancel`, {
+                method: "PATCH",
+            });
+
+            setRequest((previous) =>
+                previous
+                    ? {
+                        ...previous,
+                        ...response.data,
+                        status: "CANCELLED",
+                        paymentStatus: "UNPAID",
+                    }
+                    : previous
+            );
+
+            toast.success(response.message || "Request cancelled successfully!");
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to cancel the collection request."
+            );
+        } finally {
+            setCancellationLoading(false);
+        }
+    };
 
     const handlePayment = async () => {
         try {
@@ -364,6 +414,22 @@ export default function RequestDetailsPage() {
                             >
                                 Payment: {formatStatus(request.paymentStatus)}
                             </span>
+
+                            {canCancelRequest && (
+                                <button
+                                    type="button"
+                                    onClick={handleCancelRequest}
+                                    disabled={cancellationLoading}
+                                    className="inline-flex items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {cancellationLoading ? (
+                                        <Loader2 size={15} className="animate-spin" />
+                                    ) : (
+                                        <XCircle size={15} />
+                                    )}
+                                    {cancellationLoading ? "Cancelling..." : "Cancel Request"}
+                                </button>
+                            )}
                         </div>
                     </div>
                 </section>
