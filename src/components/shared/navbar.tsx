@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -60,6 +61,18 @@ interface ApiResponse {
     message: string;
 }
 
+interface UserProfileResponse {
+    success: boolean;
+    message: string;
+    data: {
+        name: string;
+        email: string;
+        image: string;
+        phoneNumber: string;
+        role: string;
+    };
+}
+
 function formatNotificationDate(date: string) {
     const notificationDate = new Date(date);
 
@@ -98,6 +111,9 @@ export default function Navbar() {
     const [markingAll, setMarkingAll] = useState(false);
     const [processingNotificationId, setProcessingNotificationId] =
         useState<string | null>(null);
+
+    const [profileImage, setProfileImage] = useState("");
+    const [profileName, setProfileName] = useState("");
 
     const router = useRouter();
 
@@ -156,6 +172,43 @@ export default function Navbar() {
             }
         }
     };
+
+    // Fetch the latest profile data, including the uploaded profile image.
+    useEffect(() => {
+        if (!session?.user?.id) {
+            setProfileImage("");
+            setProfileName("");
+            return;
+        }
+
+        let isMounted = true;
+
+        const fetchProfile = async () => {
+            try {
+                const response = await apiRequest<UserProfileResponse>(
+                    "/api/users/me"
+                );
+
+                if (isMounted && response.success) {
+                    setProfileImage(response.data.image || "");
+                    setProfileName(response.data.name || "");
+                }
+            } catch (error) {
+                console.error("Failed to load user profile:", error);
+            }
+        };
+
+        fetchProfile();
+
+        const interval = setInterval(fetchProfile, 30000);
+        window.addEventListener("focus", fetchProfile);
+
+        return () => {
+            isMounted = false;
+            clearInterval(interval);
+            window.removeEventListener("focus", fetchProfile);
+        };
+    }, [session?.user?.id]);
 
     // Load notifications and periodically refresh
     useEffect(() => {
@@ -388,16 +441,16 @@ export default function Navbar() {
                         <div
                             key={notification._id}
                             className={`flex gap-3 border-b border-gray-100 px-4 py-4 transition-colors ${!notification.isRead
-                                    ? "bg-green-50/60"
-                                    : "bg-white"
+                                ? "bg-green-50/60"
+                                : "bg-white"
                                 }`}
                         >
                             {/* Notification Icon */}
                             <div className="relative mt-0.5 shrink-0">
                                 <div
                                     className={`flex h-10 w-10 items-center justify-center rounded-full ${notification.isRead
-                                            ? "bg-gray-100 text-gray-500"
-                                            : "bg-green-100 text-green-700"
+                                        ? "bg-gray-100 text-gray-500"
+                                        : "bg-green-100 text-green-700"
                                         }`}
                                 >
                                     <Bell size={17} />
@@ -412,8 +465,8 @@ export default function Navbar() {
                             <div className="min-w-0 flex-1">
                                 <h4
                                     className={`text-sm leading-5 ${notification.isRead
-                                            ? "font-medium text-gray-700"
-                                            : "font-bold text-gray-900"
+                                        ? "font-medium text-gray-700"
+                                        : "font-bold text-gray-900"
                                         }`}
                                 >
                                     {notification.title}
@@ -561,8 +614,8 @@ export default function Navbar() {
                                         }
                                     }}
                                     aria-label={`Notifications${unreadCount > 0
-                                            ? `, ${unreadCount} unread`
-                                            : ""
+                                        ? `, ${unreadCount} unread`
+                                        : ""
                                         }`}
                                     aria-expanded={isNotificationOpen}
                                     className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-green-100 text-gray-600 transition-colors hover:bg-green-50 hover:text-green-700"
@@ -608,19 +661,30 @@ export default function Navbar() {
                                     }}
                                     className="flex items-center gap-2 rounded-lg border border-green-100 px-3 py-2 transition-colors hover:bg-green-50"
                                 >
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 text-green-700">
-                                        <UserRound size={17} />
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-green-100 text-green-700">
+                                        {profileImage ? (
+                                            <Image
+                                                src={profileImage}
+                                                alt="Profile"
+                                                width={32}
+                                                height={32}
+                                                unoptimized
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            <UserRound size={17} />
+                                        )}
                                     </div>
 
                                     <span className="max-w-28 truncate text-sm font-semibold text-gray-700">
-                                        {user?.name || "My Account"}
+                                        {profileName || user?.name || "My Account"}
                                     </span>
 
                                     <ChevronDown
                                         size={16}
                                         className={`text-gray-500 transition-transform ${isProfileOpen
-                                                ? "rotate-180"
-                                                : ""
+                                            ? "rotate-180"
+                                            : ""
                                             }`}
                                     />
                                 </button>
@@ -629,7 +693,7 @@ export default function Navbar() {
                                     <div className="absolute right-0 top-full mt-2 w-56 rounded-xl border border-gray-100 bg-white p-2 shadow-xl">
                                         <div className="border-b border-gray-100 px-3 py-3">
                                             <p className="truncate text-sm font-semibold text-gray-800">
-                                                {user?.name}
+                                                {profileName || user?.name}
                                             </p>
 
                                             <p className="truncate text-xs text-gray-500">
@@ -685,22 +749,60 @@ export default function Navbar() {
                     )}
                 </div>
 
-                {/* Mobile Menu Button */}
-                <button
-                    type="button"
-                    onClick={() => setIsMenuOpen(!isMenuOpen)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-gray-700 transition-colors hover:bg-green-50 hover:text-green-700 md:hidden"
-                    aria-label={
-                        isMenuOpen ? "Close menu" : "Open menu"
-                    }
-                    aria-expanded={isMenuOpen}
-                >
-                    {isMenuOpen ? (
-                        <X size={23} />
-                    ) : (
-                        <Menu size={23} />
+                {/* Mobile Actions: Notifications + Hamburger */}
+                <div className="flex items-center gap-2 md:hidden">
+                    {session && (
+                        <div
+                            ref={mobileNotificationRef}
+                            className="relative"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsNotificationOpen(!isNotificationOpen);
+                                    setIsProfileOpen(false);
+
+                                    if (!isNotificationOpen) {
+                                        fetchNotifications(true);
+                                    }
+                                }}
+                                aria-label={`Notifications${unreadCount > 0
+                                    ? `, ${unreadCount} unread`
+                                    : ""
+                                    }`}
+                                aria-expanded={isNotificationOpen}
+                                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-green-100 text-gray-600 transition-colors hover:bg-green-50 hover:text-green-700"
+                            >
+                                <Bell
+                                    size={20}
+                                    className={unreadCount > 0 ? "text-green-700" : ""}
+                                />
+
+                                {unreadCount > 0 && (
+                                    <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[9px] font-bold text-white">
+                                        {unreadCount > 99 ? "99+" : unreadCount}
+                                    </span>
+                                )}
+                            </button>
+
+                            {isNotificationOpen && renderNotificationDropdown()}
+                        </div>
                     )}
-                </button>
+
+                    {/* Mobile Menu Button */}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setIsMenuOpen(!isMenuOpen);
+                            setIsNotificationOpen(false);
+                        }}
+                        className="flex h-10 w-10 items-center justify-center rounded-xl text-gray-700 transition-colors hover:bg-green-50 hover:text-green-700"
+                        aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+                        aria-expanded={isMenuOpen}
+                    >
+                        {isMenuOpen ? <X size={23} /> : <Menu size={23} />}
+                    </button>
+                </div>
             </nav>
 
             {/* Mobile Navigation */}
@@ -723,64 +825,31 @@ export default function Navbar() {
                         <div className="mt-4 border-t border-green-100 pt-4">
                             {session ? (
                                 <div className="space-y-2">
-                                    <div className="px-4 py-2">
-                                        <p className="text-sm font-semibold text-gray-800">
-                                            {user?.name}
-                                        </p>
-
-                                        <p className="text-xs text-gray-500">
-                                            {user?.email}
-                                        </p>
-                                    </div>
-
-                                    {/* Mobile Notifications */}
-                                    <div
-                                        ref={mobileNotificationRef}
-                                        className="relative"
-                                    >
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setIsNotificationOpen(
-                                                    !isNotificationOpen
-                                                );
-
-                                                setIsProfileOpen(false);
-
-                                                if (!isNotificationOpen) {
-                                                    fetchNotifications(true);
-                                                }
-                                            }}
-                                            aria-expanded={
-                                                isNotificationOpen
-                                            }
-                                            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-green-50"
-                                        >
-                                            <Bell
-                                                size={18}
-                                                className={
-                                                    unreadCount > 0
-                                                        ? "text-green-700"
-                                                        : ""
-                                                }
-                                            />
-
-                                            Notifications
-
-                                            {unreadCount > 0 && (
-                                                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
-                                                    {unreadCount > 99
-                                                        ? "99+"
-                                                        : unreadCount}
-                                                </span>
+                                    <div className="flex items-center gap-3 px-4 py-2">
+                                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-green-100 text-green-700">
+                                            {profileImage ? (
+                                                <Image
+                                                    src={profileImage}
+                                                    alt="Profile"
+                                                    width={44}
+                                                    height={44}
+                                                    unoptimized
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                <UserRound size={21} />
                                             )}
-                                        </button>
+                                        </div>
 
-                                        {isNotificationOpen && (
-                                            <div className="relative mt-2">
-                                                {renderNotificationDropdown()}
-                                            </div>
-                                        )}
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-gray-800">
+                                                {profileName || user?.name}
+                                            </p>
+
+                                            <p className="truncate text-xs text-gray-500">
+                                                {user?.email}
+                                            </p>
+                                        </div>
                                     </div>
 
                                     {/* Dashboard */}
