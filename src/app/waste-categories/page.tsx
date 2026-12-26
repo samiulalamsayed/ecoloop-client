@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { apiRequest } from "@/lib/api";
+import { publicRequest } from "@/lib/api";
 import {
     ArrowRight,
     Recycle,
@@ -55,7 +55,7 @@ export default function WasteCategoriesPage() {
             setError("");
 
             const response =
-                await apiRequest<CategoryApiResponse>(
+                await publicRequest<CategoryApiResponse>(
                     "/api/waste-categories"
                 );
 

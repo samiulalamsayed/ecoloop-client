@@ -20,6 +20,7 @@ import {
     FileText,
     Trash2,
     ExternalLink,
+    XCircle,
 } from "lucide-react";
 
 interface Customer {
@@ -105,6 +106,8 @@ export default function AdminRequestDetailsPage() {
     const [rejecting, setRejecting] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
+    const [showCancelModal, setShowCancelModal] = useState(false);
 
     const fetchActiveOperators = async () => {
         try {
@@ -264,6 +267,34 @@ export default function AdminRequestDetailsPage() {
             );
         } finally {
             setRejecting(false);
+        }
+    };
+
+    // Cancel Waste Request (admin, before collection starts)
+    const handleCancel = async () => {
+        try {
+            setCancelling(true);
+
+            const response = await apiRequest<{
+                success: boolean;
+                message: string;
+            }>(`/api/admin/waste-requests/${id}/cancel`, {
+                method: "PATCH",
+            });
+
+            if (response.success) {
+                toast.success("Collection request cancelled successfully!");
+                setShowCancelModal(false);
+                await fetchRequestDetails();
+            }
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to cancel collection request."
+            );
+        } finally {
+            setCancelling(false);
         }
     };
 
@@ -729,6 +760,36 @@ export default function AdminRequestDetailsPage() {
                     </section>
                 )}
 
+                {/* Cancel Collection Request */}
+                {["REQUESTED", "APPROVED", "SCHEDULED"].includes(
+                    request.status
+                ) && (
+                    <section className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm sm:p-6">
+                        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0 flex-1">
+                                <h2 className="text-lg font-semibold text-slate-800">
+                                    Cancel Collection Request
+                                </h2>
+
+                                <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-500">
+                                    Cancel this request before collection
+                                    starts. The customer will be notified.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowCancelModal(true)}
+                                disabled={cancelling}
+                                className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-red-600 px-5 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[170px]"
+                            >
+                                <XCircle size={17} />
+                                <span>Cancel Request</span>
+                            </button>
+                        </div>
+                    </section>
+                )}
+
                 {/* Payment Information */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                     <div className="mb-5 flex items-center gap-3">
@@ -884,6 +945,55 @@ export default function AdminRequestDetailsPage() {
 
                     </div>
                 </section>
+
+                {/* Cancel Confirmation Modal */}
+                {showCancelModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-sm">
+                        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                            <div className="mb-5 flex items-center gap-4">
+                                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
+                                    <XCircle size={23} />
+                                </div>
+
+                                <div>
+                                    <h2 className="text-lg font-semibold text-slate-800">
+                                        Cancel Collection Request?
+                                    </h2>
+                                    <p className="text-sm text-slate-500">
+                                        The customer will be notified.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <p className="mb-6 text-sm leading-6 text-slate-600">
+                                Are you sure you want to cancel this
+                                collection request? This action cannot be
+                                undone.
+                            </p>
+
+                            <div className="flex justify-end gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCancelModal(false)}
+                                    disabled={cancelling}
+                                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                    Keep Request
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={handleCancel}
+                                    disabled={cancelling}
+                                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <XCircle size={16} />
+                                    {cancelling ? "Cancelling..." : "Yes, Cancel"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Delete Confirmation Modal */}
                 {showDeleteModal && (

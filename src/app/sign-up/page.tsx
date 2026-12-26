@@ -63,6 +63,9 @@ export default function SignUpPage() {
 
         if (!phoneNumber.trim()) {
             newErrors.phoneNumber = "Phone number is required.";
+        } else if (!/^01[3-9]\d{8}$/.test(phoneNumber.trim())) {
+            newErrors.phoneNumber =
+                "Please enter a valid Bangladeshi phone number.";
         }
 
         if (password.length < 8) {

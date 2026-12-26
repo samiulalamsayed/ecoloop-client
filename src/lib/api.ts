@@ -50,6 +50,42 @@ export async function apiRequest<T>(
     return result as T;
 }
 
+// Public JSON requests (no authentication required).
+// Use for endpoints that must work for logged-out visitors
+// (e.g. /api/waste-categories on /services and /waste-categories).
+// Protected endpoints must keep using apiRequest above.
+export async function publicRequest<T>(
+    endpoint: string,
+    options: RequestInit = {}
+): Promise<T> {
+    const headers = new Headers(options.headers);
+
+    if (
+        options.body &&
+        !(options.body instanceof FormData) &&
+        !headers.has("Content-Type")
+    ) {
+        headers.set("Content-Type", "application/json");
+    }
+
+    const response = await fetch(endpoint, {
+        ...options,
+        credentials: "include",
+        headers,
+        cache: options.cache ?? "no-store",
+    });
+
+    const result = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        throw new Error(
+            result?.message || "Something went wrong with the API request."
+        );
+    }
+
+    return result as T;
+}
+
 // Binary/file download requests (PDF, images, etc.)
 export async function apiDownload(
     endpoint: string,

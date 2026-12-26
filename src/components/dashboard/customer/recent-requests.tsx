@@ -48,7 +48,7 @@ export default function RecentRequests({
                 </div>
 
                 <Link
-                    href="/dashboard/my-requests"
+                    href="/dashboard/requests"
                     className="inline-flex items-center gap-2 text-sm font-semibold text-green-600 transition hover:text-green-700"
                 >
                     View All
@@ -117,7 +117,7 @@ export default function RecentRequests({
                                     </span>
 
                                     <Link
-                                        href={`/dashboard/my-requests/${request._id}`}
+                                        href={`/dashboard/requests/${request._id}`}
                                         className="text-sm font-semibold text-green-600 hover:text-green-700"
                                     >
                                         Details

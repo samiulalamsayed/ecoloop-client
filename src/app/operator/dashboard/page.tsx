@@ -82,8 +82,14 @@ export default function OperatorDashboardPage() {
         (request) => request.status === "SCHEDULED"
     ).length;
 
-    const collected = requests.filter(
-        (request) => request.status === "COLLECTED"
+    // COLLECTED is transient on the backend: collecting a request
+    // immediately advances it to AWAITING_PAYMENT (then PAID, then
+    // COMPLETED). Count every post-collection status so the card and
+    // chart reflect requests that have actually been collected.
+    const collected = requests.filter((request) =>
+        ["COLLECTED", "AWAITING_PAYMENT", "PAID", "COMPLETED"].includes(
+            request.status
+        )
     ).length;
 
     const completed = requests.filter(

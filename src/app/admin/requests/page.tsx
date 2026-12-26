@@ -43,6 +43,7 @@ interface ApiResponse {
 
 const requestStatuses = [
     "REQUESTED",
+    "APPROVED",
     "SCHEDULED",
     "COLLECTED",
     "AWAITING_PAYMENT",

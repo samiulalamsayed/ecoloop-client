@@ -175,7 +175,7 @@ export default function CustomerSidebar() {
             {/* Mobile Toggle */}
             <button
                 onClick={() => setIsOpen(true)}
-                className="fixed top-5 left-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-green-700 text-white shadow-lg shadow-green-900/20 lg:hidden"
+                className="fixed top-20 left-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-green-700 text-white shadow-lg shadow-green-900/20 lg:hidden"
                 aria-label="Open sidebar"
             >
                 <Menu size={23} />

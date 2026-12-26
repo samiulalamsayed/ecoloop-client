@@ -32,10 +32,20 @@ export async function proxy(request: NextRequest) {
         pathname === "/sign-in" ||
         pathname === "/sign-up";
 
+    // Role namespaces: every nested dashboard route is protected, not
+    // only the dashboard roots. /dashboard/* is customer-only,
+    // /operator/* is operator-only, and /admin/* is admin-only.
+    const isCustomerRoute =
+        pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+
+    const isOperatorRoute =
+        pathname === "/operator" || pathname.startsWith("/operator/");
+
+    const isAdminRoute =
+        pathname === "/admin" || pathname.startsWith("/admin/");
+
     const isProtectedRoute =
-        pathname.startsWith("/dashboard") ||
-        pathname.startsWith("/operator/dashboard") ||
-        pathname.startsWith("/admin/dashboard");
+        isCustomerRoute || isOperatorRoute || isAdminRoute;
 
     if (!isAuthPage && !isProtectedRoute) {
         return NextResponse.next();
@@ -92,29 +102,20 @@ export async function proxy(request: NextRequest) {
             );
         }
 
-        // Role-based dashboard protection
-        if (
-            pathname.startsWith("/admin/dashboard") &&
-            role !== "admin"
-        ) {
+        // Role-based protection for every nested dashboard route
+        if (isAdminRoute && role !== "admin") {
             return NextResponse.redirect(
                 new URL(dashboardPath, request.url)
             );
         }
 
-        if (
-            pathname.startsWith("/operator/dashboard") &&
-            role !== "operator"
-        ) {
+        if (isOperatorRoute && role !== "operator") {
             return NextResponse.redirect(
                 new URL(dashboardPath, request.url)
             );
         }
 
-        if (
-            pathname.startsWith("/dashboard") &&
-            role !== "customer"
-        ) {
+        if (isCustomerRoute && role !== "customer") {
             return NextResponse.redirect(
                 new URL(dashboardPath, request.url)
             );
@@ -139,7 +140,7 @@ export const config = {
         "/sign-in",
         "/sign-up",
         "/dashboard/:path*",
-        "/operator/dashboard/:path*",
-        "/admin/dashboard/:path*",
+        "/operator/:path*",
+        "/admin/:path*",
     ],
 };
